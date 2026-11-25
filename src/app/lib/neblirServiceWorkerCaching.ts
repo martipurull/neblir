@@ -29,6 +29,18 @@ const neblirApiCaching: RuntimeCaching[] = [
   },
   {
     method: "GET",
+    matcher: ({ url }: { url: URL }) => {
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (parts[0] !== "api" || parts[1] !== "games") return false;
+      if (parts.length === 3) return true;
+      return parts.length === 5 && parts[3] === "enemy-instances";
+    },
+    // Combat remaining is read again after Reset reactions. A cached copy
+    // would put the spent count back on refresh.
+    handler: new NetworkOnly(),
+  },
+  {
+    method: "GET",
     matcher: ({ url }: { url: URL }) =>
       /^\/api\/(characters|paths|items|unique-items|games)(\/|$)/.test(
         url.pathname

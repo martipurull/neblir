@@ -48,6 +48,10 @@ describe("getEnemyInstance", () => {
 
     const { createdAt: _createdAt, ...parsed } = enemyInstanceBody;
     await expect(getEnemyInstance("game-1", "inst-1")).resolves.toEqual(parsed);
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/games/game-1/enemy-instances/inst-1",
+      expect.objectContaining({ method: "GET", cache: "no-store" })
+    );
   });
 
   it("throws when the instance is missing its name", async () => {

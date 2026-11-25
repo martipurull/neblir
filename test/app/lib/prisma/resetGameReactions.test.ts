@@ -1,47 +1,49 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { shapeGameForResponse } from "@/app/lib/gameDetailResponse";
 
-const characterFindMany = vi.fn();
-const characterUpdate = vi.fn();
-const enemyInstanceFindMany = vi.fn();
-const enemyInstanceUpdate = vi.fn();
-const botCharacterFindMany = vi.fn();
-const botCharacterUpdate = vi.fn();
-const botFindUnique = vi.fn();
-const customBotFindUnique = vi.fn();
-const uniqueBotFindUnique = vi.fn();
-
-const tx = {
-  character: {
-    findMany: (...args: unknown[]) => characterFindMany(...args),
-    update: (...args: unknown[]) => characterUpdate(...args),
-  },
-  enemyInstance: {
-    findMany: (...args: unknown[]) => enemyInstanceFindMany(...args),
-    update: (...args: unknown[]) => enemyInstanceUpdate(...args),
-  },
-  botCharacter: {
-    findMany: (...args: unknown[]) => botCharacterFindMany(...args),
-    update: (...args: unknown[]) => botCharacterUpdate(...args),
-  },
-  bot: {
-    findUnique: (...args: unknown[]) => botFindUnique(...args),
-  },
-  customBot: {
-    findUnique: (...args: unknown[]) => customBotFindUnique(...args),
-  },
-  uniqueBot: {
-    findUnique: (...args: unknown[]) => uniqueBotFindUnique(...args),
-  },
+type CharacterRow = {
+  id: string;
+  gameId: string;
+  combatInformation: {
+    armourCurrentHP: number;
+    armourMaxHP: number;
+    armourMod: number;
+    initiativeMod: number;
+    meleeAttackMod: number;
+    meleeDefenceMod: number;
+    rangeAttackMod: number;
+    rangeDefenceMod: number;
+    throwAttackMod: number;
+    speed: number;
+    reactionsPerRound: number;
+    reactionsRemaining: number;
+    maxCarryWeight: number;
+  };
 };
 
-const prismaTransaction = vi.fn(
-  async (callback: (value: typeof tx) => unknown) => callback(tx)
-);
+type EnemyRow = {
+  id: string;
+  gameId: string;
+  name: string;
+  isPublic: boolean;
+  reactionsPerRound: number;
+  reactionsRemaining: number;
+  status: "ACTIVE" | "DEFEATED" | "DEAD";
+};
 
-vi.mock("@/app/lib/prisma/client", () => ({
-  prisma: {
-    $transaction: prismaTransaction,
-  },
+type HoldingRow = {
+  id: string;
+  gameId: string;
+  botId: string;
+  sourceType: string;
+  reactionsRemaining: number;
+};
+
+const state = vi.hoisted(() => ({
+  characters: [] as CharacterRow[],
+  enemies: [] as EnemyRow[],
+  holdings: [] as HoldingRow[],
+  officialCaps: new Map<string, number>(),
 }));
 
 function combatInfo(remaining: number, perRound: number) {
@@ -62,111 +64,243 @@ function combatInfo(remaining: number, perRound: number) {
   };
 }
 
+const tx = {
+  character: {
+    findMany: async (args: {
+      where: { games: { some: { gameId: string } } };
+    }) => {
+      const gameId = args.where.games.some.gameId;
+      return state.characters
+        .filter((character) => character.gameId === gameId)
+        .map((character) => ({
+          id: character.id,
+          combatInformation: character.combatInformation,
+        }));
+    },
+    update: async (args: {
+      where: { id: string };
+      data: { combatInformation: CharacterRow["combatInformation"] };
+    }) => {
+      const character = state.characters.find(
+        (row) => row.id === args.where.id
+      );
+      if (!character) throw new Error(`Missing character ${args.where.id}`);
+      character.combatInformation = args.data.combatInformation;
+      return character;
+    },
+  },
+  enemyInstance: {
+    findMany: async (args: { where: { gameId: string } }) =>
+      state.enemies
+        .filter((enemy) => enemy.gameId === args.where.gameId)
+        .map((enemy) => ({
+          id: enemy.id,
+          reactionsPerRound: enemy.reactionsPerRound,
+          reactionsRemaining: enemy.reactionsRemaining,
+        })),
+    update: async (args: {
+      where: { id: string };
+      data: { reactionsRemaining: number };
+    }) => {
+      const enemy = state.enemies.find((row) => row.id === args.where.id);
+      if (!enemy) throw new Error(`Missing enemy ${args.where.id}`);
+      enemy.reactionsRemaining = args.data.reactionsRemaining;
+      return enemy;
+    },
+  },
+  botCharacter: {
+    findMany: async (args: {
+      where: { character: { games: { some: { gameId: string } } } };
+    }) => {
+      const gameId = args.where.character.games.some.gameId;
+      return state.holdings
+        .filter((holding) => holding.gameId === gameId)
+        .map((holding) => ({
+          id: holding.id,
+          botId: holding.botId,
+          sourceType: holding.sourceType,
+          reactionsRemaining: holding.reactionsRemaining,
+        }));
+    },
+    update: async (args: {
+      where: { id: string };
+      data: { reactionsRemaining: number };
+    }) => {
+      const holding = state.holdings.find((row) => row.id === args.where.id);
+      if (!holding) throw new Error(`Missing holding ${args.where.id}`);
+      holding.reactionsRemaining = args.data.reactionsRemaining;
+      return holding;
+    },
+  },
+  bot: {
+    findUnique: async (args: { where: { id: string } }) => {
+      const cap = state.officialCaps.get(args.where.id);
+      return cap == null ? null : { numberOfReactions: cap };
+    },
+  },
+  customBot: {
+    findUnique: async () => null,
+  },
+  uniqueBot: {
+    findUnique: async () => null,
+  },
+};
+
+vi.mock("@/app/lib/prisma/client", () => ({
+  prisma: {
+    $transaction: async (callback: (value: typeof tx) => unknown) =>
+      callback(tx),
+  },
+}));
+
+function gameMasterView() {
+  return shapeGameForResponse(
+    {
+      id: "g-1",
+      gameMaster: "gm-1",
+      name: "Game",
+      users: [],
+      characters: state.characters.map((character) => ({
+        id: `gc-${character.id}`,
+        gameId: character.gameId,
+        characterId: character.id,
+        isPublic: true,
+        character: {
+          id: character.id,
+          generalInformation: { name: character.id, surname: "" },
+          combatInformation: character.combatInformation,
+          health: {
+            currentPhysicalHealth: 1,
+            maxPhysicalHealth: 1,
+            status: "ALIVE",
+          },
+          users: [{ userId: "gm-1" }],
+        },
+      })),
+      enemyInstances: state.enemies,
+      initiativeOrder: [],
+      discordIntegration: null,
+    } as never,
+    "gm-1"
+  );
+}
+
 describe("resetReactionsForGame", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    characterUpdate.mockResolvedValue({});
-    enemyInstanceUpdate.mockResolvedValue({});
-    botCharacterFindMany.mockResolvedValue([]);
-    botCharacterUpdate.mockResolvedValue({});
-    botFindUnique.mockResolvedValue(null);
-    customBotFindUnique.mockResolvedValue(null);
-    uniqueBotFindUnique.mockResolvedValue(null);
+    state.characters = [];
+    state.enemies = [];
+    state.holdings = [];
+    state.officialCaps = new Map();
   });
 
-  it("restores remaining reactions for every character and enemy instance in the game", async () => {
-    characterFindMany.mockResolvedValue([
-      { id: "c-spent", combatInformation: combatInfo(0, 2) },
-      { id: "c-full", combatInformation: combatInfo(1, 1) },
-    ]);
-    enemyInstanceFindMany.mockResolvedValue([
+  it("restores every character and enemy instance to its cap, including dead and defeated", async () => {
+    state.characters = [
+      { id: "c-spent", gameId: "g-1", combatInformation: combatInfo(0, 2) },
+      { id: "c-full", gameId: "g-1", combatInformation: combatInfo(1, 1) },
+    ];
+    state.enemies = [
       {
-        id: "ei-spent",
+        id: "ei-two",
+        gameId: "g-1",
+        name: "Two",
+        isPublic: true,
+        reactionsPerRound: 3,
+        reactionsRemaining: 2,
+        status: "ACTIVE",
+      },
+      {
+        id: "ei-one",
+        gameId: "g-1",
+        name: "One",
+        isPublic: true,
         reactionsPerRound: 3,
         reactionsRemaining: 1,
+        status: "ACTIVE",
+      },
+      {
+        id: "ei-dead",
+        gameId: "g-1",
+        name: "Dead",
+        isPublic: true,
+        reactionsPerRound: 3,
+        reactionsRemaining: 0,
         status: "DEAD",
       },
       {
+        id: "ei-defeated",
+        gameId: "g-1",
+        name: "Defeated",
+        isPublic: true,
+        reactionsPerRound: 3,
+        reactionsRemaining: 1,
+        status: "DEFEATED",
+      },
+      {
         id: "ei-full",
+        gameId: "g-1",
+        name: "Full",
+        isPublic: true,
         reactionsPerRound: 2,
         reactionsRemaining: 2,
         status: "ACTIVE",
       },
-    ]);
+    ];
 
     const { resetReactionsForGame } =
       await import("@/app/lib/prisma/resetGameReactions");
     await resetReactionsForGame("g-1");
 
-    expect(characterFindMany).toHaveBeenCalledWith({
-      where: { games: { some: { gameId: "g-1" } } },
-      select: { id: true, combatInformation: true },
-    });
-    expect(enemyInstanceFindMany).toHaveBeenCalledWith({
-      where: { gameId: "g-1" },
-      select: {
-        id: true,
-        reactionsPerRound: true,
-        reactionsRemaining: true,
-      },
-    });
+    const view = gameMasterView();
+    const characters = new Map(
+      (view?.characters ?? []).map((row) => [
+        row.character.id,
+        row.character.reactionsRemaining,
+      ])
+    );
+    expect(characters.get("c-spent")).toBe(2);
+    expect(characters.get("c-full")).toBe(1);
 
-    expect(characterUpdate).toHaveBeenCalledTimes(1);
-    expect(characterUpdate).toHaveBeenCalledWith({
-      where: { id: "c-spent" },
-      data: {
-        combatInformation: combatInfo(2, 2),
-      },
-    });
-    expect(enemyInstanceUpdate).toHaveBeenCalledTimes(1);
-    expect(enemyInstanceUpdate).toHaveBeenCalledWith({
-      where: { id: "ei-spent" },
-      data: { reactionsRemaining: 3 },
-    });
-    expect(botCharacterFindMany).toHaveBeenCalledWith({
-      where: { character: { games: { some: { gameId: "g-1" } } } },
-      select: {
-        id: true,
-        botId: true,
-        sourceType: true,
-        reactionsRemaining: true,
-      },
-    });
+    const enemies = new Map(
+      (view?.enemyInstances ?? []).map((enemy) => [
+        enemy.id,
+        enemy.reactionsRemaining,
+      ])
+    );
+    expect(enemies.get("ei-two")).toBe(3);
+    expect(enemies.get("ei-one")).toBe(3);
+    expect(enemies.get("ei-dead")).toBe(3);
+    expect(enemies.get("ei-defeated")).toBe(3);
+    expect(enemies.get("ei-full")).toBe(2);
   });
 
   it("restores a bot holding to its Reaction cap", async () => {
-    characterFindMany.mockResolvedValue([]);
-    enemyInstanceFindMany.mockResolvedValue([]);
-    botCharacterFindMany.mockResolvedValue([
+    state.holdings = [
       {
         id: "hold-spent",
+        gameId: "g-1",
         botId: "bot-1",
         sourceType: "OFFICIAL",
         reactionsRemaining: 0,
       },
       {
         id: "hold-full",
+        gameId: "g-1",
         botId: "bot-2",
         sourceType: "OFFICIAL",
         reactionsRemaining: 4,
       },
-    ]);
-    botFindUnique.mockImplementation(
-      async (args: { where: { id: string } }) => {
-        if (args.where.id === "bot-1") return { numberOfReactions: 2 };
-        if (args.where.id === "bot-2") return { numberOfReactions: 4 };
-        return null;
-      }
-    );
+    ];
+    state.officialCaps.set("bot-1", 2);
+    state.officialCaps.set("bot-2", 4);
 
     const { resetReactionsForGame } =
       await import("@/app/lib/prisma/resetGameReactions");
     await resetReactionsForGame("g-1");
 
-    expect(botCharacterUpdate).toHaveBeenCalledTimes(1);
-    expect(botCharacterUpdate).toHaveBeenCalledWith({
-      where: { id: "hold-spent" },
-      data: { reactionsRemaining: 2 },
-    });
+    const remaining = new Map(
+      state.holdings.map((holding) => [holding.id, holding.reactionsRemaining])
+    );
+    expect(remaining.get("hold-spent")).toBe(2);
+    expect(remaining.get("hold-full")).toBe(4);
   });
 });
