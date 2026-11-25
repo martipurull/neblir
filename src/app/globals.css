@@ -297,21 +297,3 @@ html[data-theme="light"] .theme-radio-option-selected {
   background-color: rgb(var(--theme-radio-selected-rgb));
   color: rgb(var(--theme-radio-label-rgb));
 }
-
-html[data-theme="dark"] .theme-radio-option input[type="radio"]:not(.sr-only),
-html[data-theme="light"] .theme-radio-option input[type="radio"]:not(.sr-only) {
-  appearance: none;
-  border-radius: 9999px;
-  border: 2px solid rgb(var(--theme-text-rgb));
-  background-color: transparent;
-}
-
-html[data-theme="dark"]
-  .theme-radio-option-selected
-  input[type="radio"]:not(.sr-only),
-html[data-theme="light"]
-  .theme-radio-option-selected
-  input[type="radio"]:not(.sr-only) {
-  border-color: rgb(var(--theme-radio-selected-rgb));
-  background-color: rgb(var(--theme-radio-selected-rgb));
-}

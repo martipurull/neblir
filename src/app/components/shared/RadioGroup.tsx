@@ -48,7 +48,6 @@ export function RadioGroup({
         ? "rounded px-2 py-1 text-xs"
         : "rounded-md px-3 py-2.5"
       : "rounded-md min-h-11 px-3 py-2";
-  const hideNativeControl = variant === "chip";
   const optionsContainerClass =
     optionLayout === "equal"
       ? `grid grid-cols-1 gap-3 ${options.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`
@@ -84,7 +83,7 @@ export function RadioGroup({
                 optionLayout === "equal"
                   ? `flex w-full ${labelMinHeightClass} items-center justify-center text-center`
                   : "inline-flex items-center"
-              } gap-2 border-2 ${labelTextClass} font-medium transition-colors ${
+              } border-2 ${labelTextClass} font-medium transition-colors ${
                 checked ? selectedClass : unselectedClass
               } ${baseShape} ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
             >
@@ -95,7 +94,7 @@ export function RadioGroup({
                 checked={checked}
                 disabled={disabled}
                 onChange={() => onChange(option.value)}
-                className={`${hideNativeControl ? "sr-only" : "h-4 w-4"} accent-customPrimary`}
+                className="sr-only"
               />
               {option.label}
             </label>
