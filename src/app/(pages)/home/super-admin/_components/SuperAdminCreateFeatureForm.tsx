@@ -5,6 +5,7 @@ import { Button } from "@/app/components/shared/Button";
 import { Checkbox } from "@/app/components/shared/Checkbox";
 import { InfoCard } from "@/app/components/shared/InfoCard";
 import { RichTextField } from "@/app/components/shared/RichTextField";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { featureCatalogueCreateSchema } from "@/app/lib/types/featureCatalogue";
 import { serializeEditorToStoredHtml } from "@/app/lib/tiptap/richText";
 import { NumberInput } from "@/app/components/shared/NumberInput";
@@ -230,7 +231,7 @@ export function SuperAdminCreateFeatureForm() {
                   key={p}
                   checked={selectedPaths.has(p)}
                   onChange={(on) => togglePath(p, on)}
-                  label={p.replaceAll("_", " ")}
+                  label={formatStoredToken(p)}
                 />
               ))}
             </div>

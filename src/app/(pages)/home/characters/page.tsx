@@ -7,6 +7,7 @@ import { PageSection } from "@/app/components/shared/PageSection";
 import { PageSubtitle } from "@/app/components/shared/PageSubtitle";
 import { PageTitle } from "@/app/components/shared/PageTitle";
 import { ResourceListCard } from "@/app/components/shared/ResourceListCard";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { characterSheetHref, createCharacterHref } from "@/app/lib/navParent";
 import { useCharacters } from "@/hooks/use-characters";
 import { useImageUrls } from "@/hooks/use-image-urls";
@@ -68,7 +69,7 @@ const CharactersPage: React.FC = () => {
                     <>
                       LVL {character.level} ·{" "}
                       {character.paths.length > 0
-                        ? character.paths.join(" / ")
+                        ? character.paths.map(formatStoredToken).join(" / ")
                         : "No path"}
                     </>
                   }

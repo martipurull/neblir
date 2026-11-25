@@ -13,7 +13,7 @@ function classTokens(className: string): string[] {
 describe("characterHealthStatusLabel", () => {
   it("labels each health status", () => {
     expect(characterHealthStatusLabel("ALIVE")).toBe("Alive");
-    expect(characterHealthStatusLabel("DECEASED")).toBe("Deceased");
+    expect(characterHealthStatusLabel("DECEASED")).toBe("Dead");
     expect(characterHealthStatusLabel("DERANGED")).toBe("Deranged");
   });
 });
@@ -29,7 +29,7 @@ describe("characterHealthStatusBadgeClass", () => {
     );
   });
 
-  it("reads the status mark for Deceased and Deranged and keeps Alive's green outline", () => {
+  it("reads the status mark for Dead and Deranged and keeps Alive's green outline", () => {
     for (const status of ["DECEASED", "DERANGED"] as const) {
       const mark = characterStatusMark(status);
       const tokens = classTokens(characterHealthStatusBadgeClass(status));

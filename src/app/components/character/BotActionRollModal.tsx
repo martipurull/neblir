@@ -9,6 +9,7 @@ import {
   isBotAttributeSuccess,
 } from "@/app/lib/botAttributeRoll";
 import { sortDiceResultsHighToLow } from "@/app/lib/diceResults";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { rollDie } from "@/app/lib/general-dice";
 import type { RollPrivacyOptions } from "@/app/lib/roll-privacy";
 import { BOT_UPGRADE_LABELS } from "@/app/lib/botTracks";
@@ -179,7 +180,7 @@ export function BotActionRollModal({
         {action.damage != null ? (
           <p className="text-sm text-white/90">
             Damage: {action.damage.pool}d{action.damage.diceType}{" "}
-            {action.damage.damageType}
+            {formatStoredToken(action.damage.damageType)}
             {action.damage.attribute != null
               ? ` (${BOT_UPGRADE_LABELS[action.damage.attribute]})`
               : ""}

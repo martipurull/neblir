@@ -5,6 +5,7 @@ import {
   formatEquipSlotRequirementLines,
   formatEquippedSlotsSummary,
 } from "@/app/lib/equipSlotDisplay";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { DetailField } from "./DetailField";
 import type { InventoryEntry, ResolvedItemNonNull } from "./types";
 import { fmtSignedBonus } from "./utils";
@@ -38,7 +39,9 @@ export function ItemDetailSummaryGrid({
 
   return (
     <div className="grid grid-cols-2 gap-3">
-      <DetailField label="Type">{item?.type ?? "—"}</DetailField>
+      <DetailField label="Type">
+        {item?.type != null ? formatStoredToken(item.type) : "—"}
+      </DetailField>
       <DetailField label="Weight">
         {item?.weight != null ? `${item.weight} kg` : "—"}
       </DetailField>
@@ -71,7 +74,7 @@ export function ItemDetailSummaryGrid({
             item.attackRoll &&
             item.attackRoll.length > 0 && (
               <DetailField label="Attack roll">
-                {item.attackRoll.join(", ")}
+                {item.attackRoll.map(formatStoredToken).join(", ")}
               </DetailField>
             )}
           {item.effectiveRange != null && (
@@ -101,7 +104,7 @@ export function ItemDetailSummaryGrid({
                 >
                   <span className="block">
                     {weaponDamage.numberOfDice}d{weaponDamage.diceType}{" "}
-                    {weaponDamage.damageType?.join(", ")}
+                    {weaponDamage.damageType?.map(formatStoredToken).join(", ")}
                   </span>
                   <Button
                     type="button"

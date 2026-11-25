@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEquipSlotRequirementLines } from "@/app/lib/equipSlotDisplay";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type { ItemBrowseDetailFields } from "@/app/lib/types/itemBrowseDetail";
 import { ItemDetailPicture } from "@/app/components/shared/ItemDetailPicture";
 import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
@@ -68,7 +69,7 @@ export function BrowseItemDetailsView({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <span className="text-white/60 uppercase tracking-wider">Type</span>
-          <p className="mt-0.5 text-white">{item.type}</p>
+          <p className="mt-0.5 text-white">{formatStoredToken(item.type)}</p>
         </div>
         <div>
           <span className="text-white/60 uppercase tracking-wider">Weight</span>
@@ -117,7 +118,9 @@ export function BrowseItemDetailsView({
               <span className="text-white/60 uppercase tracking-wider">
                 Attack roll
               </span>
-              <p className="mt-0.5 text-white">{item.attackRoll.join(", ")}</p>
+              <p className="mt-0.5 text-white">
+                {item.attackRoll.map(formatStoredToken).join(", ")}
+              </p>
             </div>
           ) : null}
           {item.damage ? (
@@ -127,7 +130,7 @@ export function BrowseItemDetailsView({
               </span>
               <p className="mt-0.5 text-white">
                 {item.damage.numberOfDice}d{item.damage.diceType}{" "}
-                {item.damage.damageType?.join(", ")}
+                {item.damage.damageType?.map(formatStoredToken).join(", ")}
               </p>
             </div>
           ) : null}

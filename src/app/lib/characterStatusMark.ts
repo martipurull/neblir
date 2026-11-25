@@ -1,7 +1,7 @@
 import type { Status } from "@prisma/client";
 
 export type CharacterStatusMark = {
-  label: "Alive" | "Deceased" | "Deranged";
+  label: "Alive" | "Dead" | "Deranged";
   showPill: boolean;
   showCross: boolean;
   fillClassName: string | null;
@@ -15,7 +15,7 @@ export function characterStatusMark(status: Status): CharacterStatusMark {
   switch (status) {
     case "DECEASED":
       return {
-        label: "Deceased",
+        label: "Dead",
         showPill: true,
         showCross: true,
         fillClassName: PALE_BLUE_FILL,

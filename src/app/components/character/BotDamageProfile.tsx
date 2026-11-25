@@ -1,4 +1,5 @@
 import type { BotDamageMark } from "@/app/lib/botDamageProfile";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type { BotHolding } from "@/app/lib/types/bot";
 
 const DAMAGE_LABELS: Record<string, string> = {
@@ -36,7 +37,10 @@ function namesForMark(
 ): string {
   return profile
     .filter((entry) => entry.mark === mark)
-    .map((entry) => DAMAGE_LABELS[entry.damageType] ?? entry.damageType)
+    .map(
+      (entry) =>
+        DAMAGE_LABELS[entry.damageType] ?? formatStoredToken(entry.damageType)
+    )
     .join(", ");
 }
 

@@ -7,6 +7,7 @@ import {
   ATTACK_ROLL_TYPES,
   DAMAGE_TYPES,
 } from "@/app/lib/constants/itemCatalogue";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type {
   Control,
   FieldValues,
@@ -222,7 +223,7 @@ export function SuperAdminWeaponFieldsSection<
               checked={damageTypes.includes(d)}
               onChange={() => toggleDamageType(d)}
               disabled={disabled}
-              label={d}
+              label={formatStoredToken(d)}
               className="text-xs"
             />
           ))}

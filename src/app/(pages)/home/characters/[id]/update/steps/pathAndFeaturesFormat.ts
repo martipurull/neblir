@@ -1,3 +1,4 @@
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type { PathName } from "@prisma/client";
 
 export type PathOption = {
@@ -8,7 +9,7 @@ export type PathOption = {
 };
 
 export function formatPathLabel(name: string): string {
-  return name.replace(/_/g, " ");
+  return formatStoredToken(name);
 }
 
 export function parseAtLeastOne(raw: string): number {

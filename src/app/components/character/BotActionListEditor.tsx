@@ -10,6 +10,7 @@ import {
 } from "@/app/components/shared/SelectDropdown";
 import { TextArea } from "@/app/components/shared/TextArea";
 import { TextField } from "@/app/components/shared/TextField";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type { BotAction, BotActionAttribute } from "@/app/lib/types/botAction";
 import {
   weaponDamageTypeSchema,
@@ -26,7 +27,7 @@ const ATTRIBUTE_OPTIONS: SelectDropdownOption<"" | BotActionAttribute>[] = [
 const DAMAGE_TYPE_OPTIONS: SelectDropdownOption<WeaponDamageType>[] =
   weaponDamageTypeSchema.options.map((value) => ({
     value,
-    label: value.replace(/_/g, " "),
+    label: formatStoredToken(value),
   }));
 
 function emptyAction(): BotAction {

@@ -6,6 +6,7 @@ import {
   ATTACK_ROLL_TYPES,
   DAMAGE_TYPES,
 } from "@/app/lib/constants/itemCatalogue";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 
 const WEAPON_FIELD_IDS = {
   custom: {
@@ -124,7 +125,7 @@ export function ItemModalWeaponFields({
         onChange={() => onToggleDamageType(d)}
         disabled={disabled}
         tone="inverse"
-        label={d}
+        label={formatStoredToken(d)}
         className="text-xs"
       />
     ));

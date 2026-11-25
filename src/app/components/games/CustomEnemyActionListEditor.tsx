@@ -9,6 +9,7 @@ import {
   type SelectDropdownOption,
 } from "@/app/components/shared/SelectDropdown";
 import { TextField } from "@/app/components/shared/TextField";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type { CustomEnemyActionDraft } from "@/app/components/games/useCreateCustomEnemyModal";
 import { weaponDamageTypeSchema } from "@/app/lib/types/item";
 
@@ -16,7 +17,7 @@ const DAMAGE_TYPE_OPTIONS: SelectDropdownOption[] = [
   { value: "", label: "None" },
   ...weaponDamageTypeSchema.options.map((v) => ({
     value: v,
-    label: v.replace(/_/g, " "),
+    label: formatStoredToken(v),
   })),
 ];
 
