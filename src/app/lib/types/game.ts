@@ -301,6 +301,11 @@ const gameDetailInitiativeEntrySchema = z.object({
   totalInitiative: z.number(),
   displayName: z.string().nullable().optional(),
   displaySurname: z.string().nullable().optional(),
+  /**
+   * Present when the viewer can already name this combatant.
+   * Null means there is no image, so the list uses the empty portrait.
+   */
+  imageKey: z.string().nullable().optional(),
 });
 
 /** Full game detail as returned by GET /api/games/[id]. */

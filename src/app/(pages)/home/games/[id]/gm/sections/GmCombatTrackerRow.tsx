@@ -12,6 +12,7 @@ import {
 } from "./gmCombatDisplay";
 import { GmCombatHpDisplay } from "./GmCombatHpDisplay";
 import { GmCombatantAvatar } from "./GmCombatantAvatar";
+import { initiativePortraitImageKey } from "./gmCombatInitiativeUtils";
 import { gmLinkedCharacterSheetHref } from "@/app/lib/navParent";
 import type { CombatTrackerRowProps } from "./gmCombatInitiativeTypes";
 import type { Status } from "@prisma/client";
@@ -47,10 +48,7 @@ export function GmCombatTrackerRow({
           })
         : null;
 
-  const imageKey =
-    entry.combatantType === "ENEMY"
-      ? (enemy?.imageKey ?? null)
-      : (character?.avatarKey ?? null);
+  const imageKey = initiativePortraitImageKey(entry, character, enemy);
 
   const enemyStatus =
     enemy != null ? (enemy.status as EnemyInstanceStatus) : null;

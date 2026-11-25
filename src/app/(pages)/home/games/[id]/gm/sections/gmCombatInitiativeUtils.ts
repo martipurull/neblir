@@ -24,20 +24,32 @@ export function buildEnemyById(
   return map;
 }
 
+export function initiativePortraitImageKey(
+  entry: InitiativeEntry,
+  character: { avatarKey?: string | null } | undefined,
+  enemy: { imageKey?: string | null } | undefined
+): string | null {
+  if (entry.imageKey !== undefined) return entry.imageKey;
+  if (entry.combatantType === "ENEMY") return enemy?.imageKey ?? null;
+  if (entry.combatantType === "CHARACTER") return character?.avatarKey ?? null;
+  return null;
+}
+
 export function buildInitiativeImageEntries(
   initiativeOrder: InitiativeEntry[],
   characterById: Map<string, GameCharacterRow["character"]>,
   enemyById: Map<string, EnemyInstanceRow>
 ): Array<{ id: string; imageKey: string | null }> {
-  return initiativeOrder.flatMap((entry) => {
-    if (entry.combatantType === "CHARACTER") {
-      const character = characterById.get(entry.combatantId);
-      if (!character) return [];
-      return [{ id: character.id, imageKey: character.avatarKey ?? null }];
-    }
-
-    const enemy = enemyById.get(entry.combatantId);
-    if (!enemy) return [];
-    return [{ id: enemy.id, imageKey: enemy.imageKey ?? null }];
-  });
+  return initiativeOrder.map((entry) => ({
+    id: entry.combatantId,
+    imageKey: initiativePortraitImageKey(
+      entry,
+      entry.combatantType === "CHARACTER"
+        ? characterById.get(entry.combatantId)
+        : undefined,
+      entry.combatantType === "ENEMY"
+        ? enemyById.get(entry.combatantId)
+        : undefined
+    ),
+  }));
 }

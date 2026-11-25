@@ -53,7 +53,10 @@ type BotCharacterUpdateData = Partial<
 const botCharacterPrisma = prisma as typeof prisma & {
   botCharacter: {
     findMany(args: {
-      where: { characterId: string } | { botId: string };
+      where:
+        | { characterId: string }
+        | { characterId: { in: string[] } }
+        | { botId: string };
     }): Promise<BotHoldingRow[]>;
     findFirst(args: {
       where: { id: string; characterId?: string };
@@ -75,6 +78,15 @@ export async function listBotCharacterRows(
 ): Promise<BotHoldingRow[]> {
   return botCharacterPrisma.botCharacter.findMany({
     where: { characterId },
+  });
+}
+
+export async function listBotCharacterRowsForCharacters(
+  characterIds: string[]
+): Promise<BotHoldingRow[]> {
+  if (characterIds.length === 0) return [];
+  return botCharacterPrisma.botCharacter.findMany({
+    where: { characterId: { in: characterIds } },
   });
 }
 

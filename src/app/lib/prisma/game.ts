@@ -1,3 +1,4 @@
+import { loadBotInitiativePortraits } from "@/app/lib/botInitiativePortraits";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./client";
 
@@ -9,8 +10,8 @@ export function getGame(id: string) {
   return prisma.game.findUnique({ where: { id } });
 }
 
-export function getGameWithDetails(id: string) {
-  return prisma.game.findUnique({
+export async function getGameWithDetails(id: string) {
+  const game = await prisma.game.findUnique({
     where: { id },
     include: {
       users: {
@@ -85,6 +86,11 @@ export function getGameWithDetails(id: string) {
       discordIntegration: true,
     },
   });
+  if (!game) return null;
+  const botInitiativePortraits = await loadBotInitiativePortraits(
+    game.characters.map((row) => row.character.id)
+  );
+  return { ...game, botInitiativePortraits };
 }
 
 export function getUserGames(userId: string) {

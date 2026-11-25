@@ -539,4 +539,252 @@ describe("shapeGameForResponse visibility filtering", () => {
         ?.playGrantUserId
     ).toBeUndefined();
   });
+
+  it("includes an initiative image key only for combatants the viewer can already name", () => {
+    const submittedAt = new Date("2026-01-01T00:00:00.000Z");
+    const game = {
+      ...makeGameWithCharacters(),
+      characters: [
+        {
+          id: "gc-owned",
+          gameId: "g-1",
+          characterId: "char-owned",
+          isPublic: false,
+          character: {
+            id: "char-owned",
+            generalInformation: {
+              name: "Owned",
+              surname: "Hero",
+              avatarKey: "characters/owned.png",
+            },
+            combatInformation: { initiativeMod: 0 },
+            users: [{ userId: "player-1" }],
+          },
+        },
+        {
+          id: "gc-granted",
+          gameId: "g-1",
+          characterId: "char-granted",
+          isPublic: false,
+          playGrantUserId: "player-1",
+          playGrantUser: { id: "player-1", name: "Player" },
+          character: {
+            id: "char-granted",
+            generalInformation: {
+              name: "Granted",
+              surname: "Npc",
+              avatarKey: "characters/granted.png",
+            },
+            combatInformation: { initiativeMod: 0 },
+            users: [{ userId: "gm-1" }],
+          },
+        },
+        {
+          id: "gc-public",
+          gameId: "g-1",
+          characterId: "char-public",
+          isPublic: true,
+          character: {
+            id: "char-public",
+            generalInformation: {
+              name: "Public",
+              surname: "Pc",
+              avatarKey: "characters/public.png",
+            },
+            combatInformation: { initiativeMod: 0 },
+            users: [{ userId: "player-2" }],
+          },
+        },
+        {
+          id: "gc-hidden",
+          gameId: "g-1",
+          characterId: "char-hidden",
+          isPublic: false,
+          character: {
+            id: "char-hidden",
+            generalInformation: {
+              name: "Hidden",
+              surname: "Pc",
+              avatarKey: "characters/hidden.png",
+            },
+            combatInformation: { initiativeMod: 0 },
+            users: [{ userId: "player-2" }],
+          },
+        },
+        {
+          id: "gc-blank",
+          gameId: "g-1",
+          characterId: "char-blank",
+          isPublic: true,
+          character: {
+            id: "char-blank",
+            generalInformation: {
+              name: "Blank",
+              surname: "Pc",
+              avatarKey: null,
+            },
+            combatInformation: { initiativeMod: 0 },
+            users: [{ userId: "player-2" }],
+          },
+        },
+      ],
+      enemyInstances: [
+        {
+          id: "ei-public",
+          name: "Goblin",
+          isPublic: true,
+          imageKey: "enemies/public.png",
+          maxHealth: 10,
+          currentHealth: 10,
+          speed: 1,
+          initiativeModifier: 0,
+          reactionsPerRound: 1,
+          reactionsRemaining: 1,
+          status: "ACTIVE",
+          createdAt: submittedAt,
+          updatedAt: submittedAt,
+        },
+        {
+          id: "ei-private",
+          name: "Stalker",
+          isPublic: false,
+          imageKey: "enemies/private.png",
+          maxHealth: 20,
+          currentHealth: 20,
+          speed: 2,
+          initiativeModifier: 1,
+          reactionsPerRound: 1,
+          reactionsRemaining: 1,
+          status: "ACTIVE",
+          createdAt: submittedAt,
+          updatedAt: submittedAt,
+        },
+      ],
+      botInitiativePortraits: [
+        {
+          holdingId: "hold-override",
+          imageKeyOverride: "bots/override.png",
+          templateImageKey: "bots/template.png",
+        },
+        {
+          holdingId: "hold-template",
+          imageKeyOverride: null,
+          templateImageKey: "bots/template.png",
+        },
+        {
+          holdingId: "hold-blank",
+          imageKeyOverride: null,
+          templateImageKey: null,
+        },
+      ],
+      initiativeOrder: [
+        ...[
+          "char-owned",
+          "char-granted",
+          "char-public",
+          "char-hidden",
+          "char-blank",
+        ].map((combatantId) => ({
+          combatantType: "CHARACTER" as const,
+          combatantId,
+          combatantName: combatantId,
+          rolledValue: 5,
+          initiativeModifier: 0,
+          submittedAt,
+        })),
+        ...[
+          {
+            combatantType: "ENEMY" as const,
+            combatantId: "ei-public",
+            combatantName: "Goblin",
+          },
+          {
+            combatantType: "ENEMY" as const,
+            combatantId: "ei-private",
+            combatantName: "Stalker",
+          },
+          {
+            combatantType: "BOT" as const,
+            combatantId: "hold-override",
+            combatantName: "Scout",
+          },
+          {
+            combatantType: "BOT" as const,
+            combatantId: "hold-template",
+            combatantName: "Frame",
+          },
+          {
+            combatantType: "BOT" as const,
+            combatantId: "hold-blank",
+            combatantName: "Plain",
+          },
+        ].map((entry) => ({
+          ...entry,
+          rolledValue: 4,
+          initiativeModifier: 0,
+          submittedAt,
+        })),
+      ],
+    };
+
+    const initiativeEntry = (
+      view: ReturnType<typeof shapeGameForResponse>,
+      combatantId: string
+    ) =>
+      view?.initiativeOrder?.find((entry) => entry.combatantId === combatantId);
+
+    const playerView = shapeGameForResponse(game as any, "player-1");
+    expect(initiativeEntry(playerView, "char-owned")?.imageKey).toBe(
+      "characters/owned.png"
+    );
+    expect(initiativeEntry(playerView, "char-granted")?.imageKey).toBe(
+      "characters/granted.png"
+    );
+    expect(initiativeEntry(playerView, "char-public")?.imageKey).toBe(
+      "characters/public.png"
+    );
+    expect(initiativeEntry(playerView, "char-blank")).toMatchObject({
+      imageKey: null,
+    });
+    expect(initiativeEntry(playerView, "char-hidden")).toMatchObject({
+      displayName: null,
+    });
+    expect(initiativeEntry(playerView, "char-hidden")).not.toHaveProperty(
+      "imageKey"
+    );
+    expect(initiativeEntry(playerView, "ei-public")?.imageKey).toBe(
+      "enemies/public.png"
+    );
+    expect(initiativeEntry(playerView, "ei-private")).toMatchObject({
+      displayName: "Enemy",
+      combatantName: "Enemy",
+    });
+    expect(initiativeEntry(playerView, "ei-private")).not.toHaveProperty(
+      "imageKey"
+    );
+    expect(initiativeEntry(playerView, "hold-override")?.imageKey).toBe(
+      "bots/override.png"
+    );
+    expect(initiativeEntry(playerView, "hold-template")?.imageKey).toBe(
+      "bots/template.png"
+    );
+    expect(initiativeEntry(playerView, "hold-blank")).toMatchObject({
+      imageKey: null,
+    });
+    expect(playerView).not.toHaveProperty("botInitiativePortraits");
+
+    const gmView = shapeGameForResponse(game as any, "gm-1");
+    expect(initiativeEntry(gmView, "hold-override")?.imageKey).toBe(
+      "bots/override.png"
+    );
+    expect(initiativeEntry(gmView, "hold-template")?.imageKey).toBe(
+      "bots/template.png"
+    );
+    expect(initiativeEntry(gmView, "ei-private")?.imageKey).toBe(
+      "enemies/private.png"
+    );
+    expect(initiativeEntry(gmView, "char-hidden")?.imageKey).toBe(
+      "characters/hidden.png"
+    );
+  });
 });

@@ -9,7 +9,12 @@ type GameWithDetails = NonNullable<
 type VisibleCharacterRow = {
   character: {
     id: string;
-    generalInformation?: { name?: string; surname?: string } | null;
+    avatarKey?: string | null;
+    generalInformation?: {
+      name?: string;
+      surname?: string;
+      avatarKey?: string | null;
+    } | null;
   };
 };
 
@@ -17,10 +22,18 @@ type LabeledEnemyInstance = NonNullable<
   GameWithDetails["enemyInstances"]
 >[number] & { instanceLabel: string };
 
+function botPortraitImageKey(
+  portrait: GameWithDetails["botInitiativePortraits"][number] | undefined
+): string | null {
+  if (!portrait) return null;
+  return portrait.imageKeyOverride ?? portrait.templateImageKey ?? null;
+}
+
 function shapeInitiativeOrderForResponse(
   game: GameWithDetails,
   visibleCharacters: VisibleCharacterRow[],
-  labeledEnemyInstances: LabeledEnemyInstance[]
+  labeledEnemyInstances: LabeledEnemyInstance[],
+  visibleEnemyIds: ReadonlySet<string>
 ) {
   const sorted = sortInitiativeEntries(game.initiativeOrder ?? []);
   const characterById = new Map(
@@ -29,9 +42,16 @@ function shapeInitiativeOrderForResponse(
   const enemyInstanceById = new Map(
     labeledEnemyInstances.map((enemy) => [enemy.id, enemy])
   );
+  const portraitByHoldingId = new Map(
+    (game.botInitiativePortraits ?? []).map((portrait) => [
+      portrait.holdingId,
+      portrait,
+    ])
+  );
   return sorted.map((entry) => {
     const isCharacter = entry.combatantType === "CHARACTER";
     const isEnemy = entry.combatantType === "ENEMY";
+    const isBot = entry.combatantType === "BOT";
     const ch = isCharacter ? characterById.get(entry.combatantId) : undefined;
     const gi = ch?.generalInformation;
     const enemyInstance = isEnemy
@@ -46,6 +66,17 @@ function shapeInitiativeOrderForResponse(
         : (entry.combatantName ?? null);
     const displaySurname = isCharacter ? (gi?.surname ?? null) : null;
     const combatantName = isEnemy ? liveEnemyLabel : entry.combatantName;
+    const imageKey = isCharacter
+      ? ch
+        ? (ch.avatarKey ?? gi?.avatarKey ?? null)
+        : undefined
+      : isEnemy
+        ? enemyInstance && visibleEnemyIds.has(enemyInstance.id)
+          ? (enemyInstance.imageKey ?? null)
+          : undefined
+        : isBot
+          ? botPortraitImageKey(portraitByHoldingId.get(entry.combatantId))
+          : undefined;
     return {
       combatantType: entry.combatantType,
       combatantId: entry.combatantId,
@@ -56,6 +87,7 @@ function shapeInitiativeOrderForResponse(
       totalInitiative: entry.rolledValue + entry.initiativeModifier,
       displayName,
       displaySurname,
+      ...(imageKey === undefined ? {} : { imageKey }),
     };
   });
 }
@@ -128,9 +160,13 @@ export function shapeGameForResponse(
     if (isGameMaster) return true;
     return enemy.isPublic !== false;
   });
+  const visibleEnemyIds = new Set(
+    visibleEnemyInstances.map((enemy) => enemy.id)
+  );
   const {
     initiativeOrder: _rawInitiative,
     enemyInstances: _enemyInstances,
+    botInitiativePortraits: _botInitiativePortraits,
     ...gameRest
   } = game;
   return {
@@ -141,7 +177,8 @@ export function shapeGameForResponse(
     initiativeOrder: shapeInitiativeOrderForResponse(
       game,
       characters ?? [],
-      labeledEnemyInstances
+      labeledEnemyInstances,
+      visibleEnemyIds
     ),
     discordIntegration: game.discordIntegration
       ? {

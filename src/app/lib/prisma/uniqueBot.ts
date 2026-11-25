@@ -383,6 +383,40 @@ export async function resolveUniqueBotTemplate(
   return resolveUniqueBotStats(row, await templateForRow(row));
 }
 
+/** Unique override and the template image, kept separate so game detail can choose. */
+export async function listUniqueBotPortraitSources(ids: string[]): Promise<
+  Array<{
+    id: string;
+    imageKeyOverride: string | null;
+    templateImageKey: string | null;
+  }>
+> {
+  if (ids.length === 0) return [];
+  const rows = await uniqueBotPrisma.uniqueBot.findMany({
+    where: { id: { in: ids } },
+  });
+  const officialIds = [
+    ...new Set(
+      rows
+        .filter((row) => row.sourceType === "OFFICIAL" && row.botId)
+        .map((row) => row.botId as string)
+    ),
+  ];
+  const official =
+    officialIds.length > 0 ? await getBotsByIds(officialIds) : [];
+  const officialImageById = new Map(
+    official.map((bot) => [bot.id, bot.imageKey ?? null])
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    imageKeyOverride: row.imageKeyOverride,
+    templateImageKey:
+      row.sourceType === "OFFICIAL" && row.botId
+        ? (officialImageById.get(row.botId) ?? null)
+        : null,
+  }));
+}
+
 export async function getResolvedUniqueBotsByIds(
   ids: string[]
 ): Promise<BotTemplateView[]> {
