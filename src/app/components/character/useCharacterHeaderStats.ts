@@ -1,3 +1,4 @@
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type { CharacterDetail } from "@/app/lib/types/character";
 import {
   getArmourDisplayFromInventory,
@@ -18,7 +19,9 @@ export function useCharacterHeaderStats(character: CharacterDetail) {
   const name = `${generalInformation.name}${generalInformation.surname ? ` ${generalInformation.surname}` : ""}`;
   const pathsLabel =
     character.paths && character.paths.length > 0
-      ? character.paths.map((p) => String(p.name)).join(" / ")
+      ? character.paths
+          .map((p) => formatStoredToken(String(p.name)))
+          .join(" / ")
       : "No path";
 
   const armourDisplay = useMemo(
