@@ -1,5 +1,15 @@
 import { prisma } from "./client";
 
+export async function listCharacterGameIds(
+  characterId: string
+): Promise<string[]> {
+  const rows = await prisma.gameCharacter.findMany({
+    where: { characterId },
+    select: { gameId: true },
+  });
+  return rows.map((row) => row.gameId);
+}
+
 export async function characterIsInGame(
   gameId: string,
   characterId: string

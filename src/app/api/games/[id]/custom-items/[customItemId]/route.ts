@@ -1,4 +1,5 @@
 import { mapCustomItemUpdateZodToPrisma } from "@/app/lib/itemModifierPrisma";
+import { clearFavouriteWeaponPointersToCustomItem } from "@/app/lib/prisma/pathCharacter";
 import {
   deleteCustomItem,
   getCustomItem,
@@ -160,6 +161,7 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       return errorResponse("Custom item not found", 404);
     }
 
+    await clearFavouriteWeaponPointersToCustomItem(customItemId);
     await deleteCustomItem(customItemId);
     return new NextResponse(null, { status: 204 });
   } catch (error) {

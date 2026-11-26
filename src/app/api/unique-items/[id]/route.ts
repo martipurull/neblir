@@ -1,4 +1,5 @@
 import { mapUniqueItemUpdateZodToPrisma } from "@/app/lib/itemModifierPrisma";
+import { clearFavouriteWeaponPointersToUniqueItem } from "@/app/lib/prisma/pathCharacter";
 import {
   deleteUniqueItem,
   getResolvedUniqueItem,
@@ -131,6 +132,7 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       return errorResponse("You do not have access to this unique item.", 403);
     }
 
+    await clearFavouriteWeaponPointersToUniqueItem(id);
     await deleteUniqueItem(id);
     return new NextResponse(null, { status: 204 });
   } catch (error) {

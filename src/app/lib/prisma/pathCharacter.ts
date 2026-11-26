@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { clearFavouriteWeaponPointers } from "./soldierFavouriteWeapon";
 import { prisma } from "./client";
 
 export async function getCharacterPaths(characterId: string) {
@@ -16,8 +17,17 @@ export async function updatePathCharacter(
 }
 
 export async function clearFavouriteWeaponPointersToItem(itemId: string) {
-  return prisma.pathCharacter.updateMany({
-    where: { favouriteWeaponItemId: itemId },
-    data: { favouriteWeaponItemId: null },
-  });
+  return clearFavouriteWeaponPointers("GLOBAL_ITEM", [itemId]);
+}
+
+export async function clearFavouriteWeaponPointersToUniqueItem(
+  uniqueItemId: string
+) {
+  return clearFavouriteWeaponPointers("UNIQUE_ITEM", [uniqueItemId]);
+}
+
+export async function clearFavouriteWeaponPointersToCustomItem(
+  customItemId: string
+) {
+  return clearFavouriteWeaponPointers("CUSTOM_ITEM", [customItemId]);
 }

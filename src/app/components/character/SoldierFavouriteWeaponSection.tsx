@@ -3,9 +3,15 @@
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
 import { ImageLoadingSkeleton } from "@/app/components/shared/ImageLoadingSkeleton";
 import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
-import type { Path } from "@/app/lib/types/path";
-import { updateCharacterFavouriteWeapon } from "@/lib/api/character";
-import { getItems } from "@/lib/api/items";
+import type {
+  Path,
+  SoldierFavouriteWeaponChoice,
+  SoldierFavouriteWeaponUpdate,
+} from "@/app/lib/types/path";
+import {
+  getSoldierFavouriteWeaponChoices,
+  updateCharacterFavouriteWeapon,
+} from "@/lib/api/character";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import { PathName } from "@prisma/client";
 import { SignedRemoteImage } from "@/app/components/shared/SignedRemoteImage";
@@ -15,6 +21,39 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 const SOLDIER_FAVOURITE_WEAPON_REMINDER =
   "With this favourite weapon, you can make two Attacks using only one Action. This is a reminder only—it does not depend on having the weapon in your inventory.";
+
+function favouriteWeaponChoiceLabel(
+  choice: SoldierFavouriteWeaponChoice
+): string {
+  if (choice.sourceType === "UNIQUE_ITEM") return `${choice.name} (unique)`;
+  if (choice.sourceType === "CUSTOM_ITEM") return `${choice.name} (custom)`;
+  return choice.name;
+}
+
+function encodeFavouriteWeaponValue(
+  choice: Pick<SoldierFavouriteWeaponChoice, "sourceType" | "id">
+): string {
+  return `${choice.sourceType}:${choice.id}`;
+}
+
+function decodeFavouriteWeaponValue(
+  value: string
+): SoldierFavouriteWeaponUpdate["favouriteWeapon"] | undefined {
+  if (value === "") return null;
+  const separator = value.indexOf(":");
+  if (separator <= 0) return undefined;
+  const sourceType = value.slice(0, separator);
+  const recordId = value.slice(separator + 1);
+  if (
+    recordId === "" ||
+    (sourceType !== "GLOBAL_ITEM" &&
+      sourceType !== "CUSTOM_ITEM" &&
+      sourceType !== "UNIQUE_ITEM")
+  ) {
+    return undefined;
+  }
+  return { sourceType, recordId };
+}
 
 export interface SoldierFavouriteWeaponSectionProps {
   path: Path;
@@ -30,6 +69,7 @@ export function SoldierFavouriteWeaponSection({
   mutate,
 }: SoldierFavouriteWeaponSectionProps) {
   const isSoldier = path.name === PathName.SOLDIER;
+  const showPicker = isSoldier && !readOnly && mutate != null;
 
   const [weaponOptions, setWeaponOptions] = useState<
     { value: string; label: string }[]
@@ -38,28 +78,31 @@ export function SoldierFavouriteWeaponSection({
   const [optionsError, setOptionsError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const selectedId = path.favouriteWeaponItemId ?? "";
   const favouriteWeapon = path.favouriteWeapon ?? null;
+  const selectedValue = favouriteWeapon
+    ? encodeFavouriteWeaponValue(favouriteWeapon)
+    : "";
 
   useEffect(() => {
-    if (!isSoldier) {
+    if (!showPicker) {
       return;
     }
     let cancelled = false;
     setOptionsLoading(true);
     setOptionsError(null);
-    void getItems()
-      .then((items) => {
+    void getSoldierFavouriteWeaponChoices(characterId)
+      .then((weapons) => {
         if (cancelled) return;
-        const weapons = items
-          .filter((item) => item.type === "WEAPON")
-          .map((item) => ({ value: item.id, label: item.name }))
-          .sort((a, b) => a.label.localeCompare(b.label));
-        setWeaponOptions(weapons);
+        setWeaponOptions(
+          weapons.map((weapon) => ({
+            value: encodeFavouriteWeaponValue(weapon),
+            label: favouriteWeaponChoiceLabel(weapon),
+          }))
+        );
       })
       .catch(() => {
         if (!cancelled) {
-          setOptionsError("Could not load weapon catalogue.");
+          setOptionsError("Could not load weapons.");
         }
       })
       .finally(() => {
@@ -70,14 +113,14 @@ export function SoldierFavouriteWeaponSection({
     return () => {
       cancelled = true;
     };
-  }, [isSoldier]);
+  }, [characterId, showPicker]);
 
   const imageEntries = useMemo(
     () =>
       favouriteWeapon?.imageKey
         ? [
             {
-              id: `soldier-fav-${favouriteWeapon.id}`,
+              id: `soldier-fav-${favouriteWeapon.sourceType}-${favouriteWeapon.id}`,
               imageKey: favouriteWeapon.imageKey,
             },
           ]
@@ -86,12 +129,18 @@ export function SoldierFavouriteWeaponSection({
   );
   const imageUrls = useImageUrls(imageEntries);
   const imageUrl = favouriteWeapon
-    ? imageUrls[`soldier-fav-${favouriteWeapon.id}`]
+    ? imageUrls[
+        `soldier-fav-${favouriteWeapon.sourceType}-${favouriteWeapon.id}`
+      ]
     : undefined;
 
   const handleSelect = useCallback(
     async (value: string) => {
-      if (readOnly || !mutate || value === selectedId) {
+      if (readOnly || !mutate || value === selectedValue) {
+        return;
+      }
+      const favouriteWeaponChoice = decodeFavouriteWeaponValue(value);
+      if (favouriteWeaponChoice === undefined) {
         return;
       }
       setSaving(true);
@@ -101,7 +150,7 @@ export function SoldierFavouriteWeaponSection({
             if (!prev) return prev;
             return updateCharacterFavouriteWeapon(characterId, {
               pathId: path.id,
-              favouriteWeaponItemId: value === "" ? null : value,
+              favouriteWeapon: favouriteWeaponChoice,
             });
           },
           { revalidate: false }
@@ -112,7 +161,7 @@ export function SoldierFavouriteWeaponSection({
         setSaving(false);
       }
     },
-    [characterId, mutate, path.id, readOnly, selectedId]
+    [characterId, mutate, path.id, readOnly, selectedValue]
   );
 
   if (!isSoldier) {
@@ -128,19 +177,19 @@ export function SoldierFavouriteWeaponSection({
         {SOLDIER_FAVOURITE_WEAPON_REMINDER}
       </p>
 
-      {!readOnly && mutate ? (
+      {showPicker ? (
         <div className="mt-3">
           {optionsError ? (
             <p className="text-sm text-neblirDanger-600">{optionsError}</p>
           ) : (
             <SelectDropdown
               id={`soldier-favourite-weapon-${path.id}`}
-              label="Catalogue weapon"
+              label="Favourite weapon"
               showLabel={false}
               placeholder={
                 optionsLoading ? "Loading weapons…" : "Select a weapon"
               }
-              value={selectedId}
+              value={selectedValue}
               options={weaponOptions}
               disabled={optionsLoading || saving}
               onChange={(value) => {
@@ -184,7 +233,7 @@ export function SoldierFavouriteWeaponSection({
         <p className="mt-3 text-sm text-black/55">
           {readOnly
             ? "No favourite weapon chosen."
-            : "Choose a catalogue weapon above to remember your Soldier favourite."}
+            : "Choose a weapon above to remember your Soldier favourite."}
         </p>
       )}
     </div>

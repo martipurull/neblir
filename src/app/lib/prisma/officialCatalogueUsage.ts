@@ -22,7 +22,13 @@ export async function getOfficialCatalogueUsage(
         }),
         prisma.uniqueItem.count({ where: { itemId: id } }),
         prisma.pathCharacter.count({
-          where: { favouriteWeaponItemId: id },
+          where: {
+            favouriteWeaponItemId: id,
+            OR: [
+              { favouriteWeaponSourceType: "GLOBAL_ITEM" },
+              { favouriteWeaponSourceType: null },
+            ],
+          },
         }),
       ]);
       return {

@@ -9,3 +9,11 @@ export async function characterBelongsToUser(
   });
   return !!characterUser;
 }
+
+export async function listCharacterOwnerIds(characterId: string) {
+  const rows = await prisma.characterUser.findMany({
+    where: { characterId },
+    select: { userId: true },
+  });
+  return rows.map((row) => row.userId);
+}

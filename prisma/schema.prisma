@@ -1201,8 +1201,6 @@ model Item {
   isSpeedAltered              Boolean                    @default(false)
   protectedFromOfficialImport Boolean                    @default(false)
 
-  soldierFavouriteWeaponPathCharacters PathCharacter[] @relation("SoldierFavouriteWeapon")
-
   @@unique([name])
 }
 
@@ -1348,15 +1346,19 @@ model Path {
 }
 
 model PathCharacter {
-  id                    String  @id @default(auto()) @map("_id") @db.ObjectId
-  pathId                String  @db.ObjectId
-  characterId           String  @db.ObjectId
-  rank                  Int
-  favouriteWeaponItemId String? @db.ObjectId
+  id                        String          @id @default(auto()) @map("_id") @db.ObjectId
+  pathId                    String          @db.ObjectId
+  characterId               String          @db.ObjectId
+  rank                      Int
+  /**
+   * Soldier favourite. Null source with an id is a legacy Official weapon.
+   * GLOBAL_ITEM, UNIQUE_ITEM, or CUSTOM_ITEM. Not an inventory holding.
+   */
+  favouriteWeaponSourceType ItemSourceType?
+  favouriteWeaponItemId     String?         @db.ObjectId
 
-  path            Path      @relation(fields: [pathId], references: [id])
-  character       Character @relation(fields: [characterId], references: [id])
-  favouriteWeapon Item?     @relation("SoldierFavouriteWeapon", fields: [favouriteWeaponItemId], references: [id])
+  path      Path      @relation(fields: [pathId], references: [id])
+  character Character @relation(fields: [characterId], references: [id])
 
   @@unique([pathId, characterId])
   @@index([pathId])

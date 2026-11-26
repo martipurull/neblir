@@ -16,7 +16,11 @@ import type {
   CharacterCreationRequest,
   CharacterEditableUpdateRequest,
 } from "@/app/api/characters/schemas";
-import type { SoldierFavouriteWeaponUpdate } from "@/app/lib/types/path";
+import {
+  soldierFavouriteWeaponChoiceListSchema,
+  type SoldierFavouriteWeaponChoice,
+  type SoldierFavouriteWeaponUpdate,
+} from "@/app/lib/types/path";
 import { getUserSafeApiError } from "@/lib/userSafeError";
 import type {
   LevelUpAttributePath,
@@ -469,6 +473,43 @@ export async function updateCharacterNotes(
     throw new Error("Character response did not match expected shape");
   }
   return parsed.data;
+}
+
+export async function getSoldierFavouriteWeaponChoices(
+  characterId: string,
+  signal?: AbortSignal
+): Promise<SoldierFavouriteWeaponChoice[]> {
+  const response = await fetch(
+    `/api/characters/${encodeURIComponent(characterId)}/favourite-weapon`,
+    {
+      method: "GET",
+      headers: { "Content-Type": "application/json" },
+      signal,
+    }
+  );
+
+  if (!response.ok) {
+    let bodyPayload: ApiErrorPayload | undefined;
+    try {
+      bodyPayload = (await response.json()) as ApiErrorPayload;
+    } catch {
+      // ignore
+    }
+    throw new Error(
+      getUserSafeApiError(
+        response.status,
+        bodyPayload,
+        "Failed to load favourite weapons"
+      )
+    );
+  }
+
+  const json: unknown = await response.json();
+  const parsed = soldierFavouriteWeaponChoiceListSchema.safeParse(json);
+  if (!parsed.success) {
+    throw new Error("Favourite weapons response did not match expected shape");
+  }
+  return parsed.data.weapons;
 }
 
 export async function updateCharacterFavouriteWeapon(

@@ -1,6 +1,4 @@
 import { normalizeNotesFromDb } from "@/app/lib/characterNotes";
-import { mapPrismaItemToApi } from "@/app/lib/itemModifierPrisma";
-import type { SoldierFavouriteWeapon } from "@/app/lib/types/path";
 import { prisma } from "./client";
 import type { Prisma } from "@prisma/client";
 import { presentWalletHoldings } from "@/app/lib/walletHoldings";
@@ -16,21 +14,7 @@ import {
   ValidationError,
   serializeError,
 } from "../../api/shared/errors";
-
-function mapSoldierFavouriteWeaponForPath(
-  item: ReturnType<typeof mapPrismaItemToApi> | null | undefined
-): SoldierFavouriteWeapon | null {
-  if (item?.type !== "WEAPON") {
-    return null;
-  }
-  return {
-    id: item.id,
-    name: item.name,
-    description: item.description,
-    imageKey: item.imageKey,
-    type: "WEAPON",
-  };
-}
+import { presentStoredFavouriteWeapon } from "./soldierFavouriteWeapon";
 
 export async function getCharactersByUserId(userId: string) {
   return prisma.character.findMany({
@@ -174,7 +158,7 @@ export async function getCharacter(id: string) {
           game: { select: { id: true, name: true } },
         },
       },
-      paths: { include: { path: true, favouriteWeapon: true } },
+      paths: { include: { path: true } },
       features: { include: { feature: true } },
     },
   });
@@ -205,15 +189,17 @@ export async function getCharacter(id: string) {
     inventory: hydratedInventory ?? [],
     vehicles: hydratedVehicles ?? [],
     bots: hydratedBots,
-    paths: character.paths.map((pc) => ({
-      ...pc.path,
-      rank: pc.rank,
-      pathCharacterId: pc.id,
-      favouriteWeaponItemId: pc.favouriteWeaponItemId,
-      favouriteWeapon: mapSoldierFavouriteWeaponForPath(
-        pc.favouriteWeapon ? mapPrismaItemToApi(pc.favouriteWeapon) : null
-      ),
-    })),
+    paths: await Promise.all(
+      character.paths.map(async (pc) => ({
+        ...pc.path,
+        rank: pc.rank,
+        pathCharacterId: pc.id,
+        favouriteWeapon: await presentStoredFavouriteWeapon(
+          pc.favouriteWeaponSourceType,
+          pc.favouriteWeaponItemId
+        ),
+      }))
+    ),
     notes: normalizeNotesFromDb(character.notes ?? []),
     games: character.games.map((link) => {
       const { npcGroup: _npcGroup, ...rest } = link;
@@ -297,7 +283,7 @@ export async function levelUpCharacterWithRelations({
       data: characterUpdateData,
       include: {
         inventory: true,
-        paths: { include: { path: true, favouriteWeapon: true } },
+        paths: { include: { path: true } },
         features: { include: { feature: true } },
       },
     });

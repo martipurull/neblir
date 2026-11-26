@@ -11,6 +11,7 @@ const userIsInGameMock = vi.fn();
 const getCustomItemMock = vi.fn();
 const updateCustomItemMock = vi.fn();
 const deleteCustomItemMock = vi.fn();
+const clearFavouriteWeaponPointersToCustomItemMock = vi.fn();
 const safeParseMock = vi.fn();
 
 vi.mock("@/app/lib/prisma/game", () => ({
@@ -22,6 +23,11 @@ vi.mock("@/app/lib/prisma/customItem", () => ({
   getCustomItem: getCustomItemMock,
   updateCustomItem: updateCustomItemMock,
   deleteCustomItem: deleteCustomItemMock,
+}));
+
+vi.mock("@/app/lib/prisma/pathCharacter", () => ({
+  clearFavouriteWeaponPointersToCustomItem:
+    clearFavouriteWeaponPointersToCustomItemMock,
 }));
 
 vi.mock("@/app/lib/types/item", () => ({
@@ -123,10 +129,11 @@ describe("/api/games/[id]/custom-items/[customItemId] handlers", () => {
     expect(response.status).toBe(200);
   });
 
-  it("DELETE returns 204 on success", async () => {
+  it("DELETE returns 204 and clears favourite-weapon pointers", async () => {
     getGameMock.mockResolvedValue({ id: "g-1", gameMaster: "user-1" });
     getCustomItemMock.mockResolvedValue({ id: "c-1", gameId: "g-1" });
     deleteCustomItemMock.mockResolvedValue(undefined);
+    clearFavouriteWeaponPointersToCustomItemMock.mockResolvedValue(undefined);
     const { DELETE } =
       await import("@/app/api/games/[id]/custom-items/[customItemId]/route");
 
@@ -136,5 +143,9 @@ describe("/api/games/[id]/custom-items/[customItemId] handlers", () => {
       makeParams({ id: "g-1", customItemId: "c-1" })
     );
     expect(response.status).toBe(204);
+    expect(clearFavouriteWeaponPointersToCustomItemMock).toHaveBeenCalledWith(
+      "c-1"
+    );
+    expect(deleteCustomItemMock).toHaveBeenCalledWith("c-1");
   });
 });
