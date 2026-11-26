@@ -50,34 +50,36 @@ function displayName(
 export async function listSoldierFavouriteWeaponChoices(
   characterId: string
 ): Promise<SoldierFavouriteWeaponChoice[]> {
-  const [ownerRows, gameRows, items, customItems, uniqueItems] =
-    await Promise.all([
-      prisma.characterUser.findMany({
-        where: { characterId },
-        select: { userId: true },
-      }),
-      prisma.gameCharacter.findMany({
-        where: { characterId },
-        select: { gameId: true },
-      }),
-      prisma.item.findMany({
-        select: { id: true, name: true, type: true },
-      }),
-      prisma.customItem.findMany({
-        select: { id: true, name: true, type: true, gameId: true },
-      }),
-      prisma.uniqueItem.findMany({
-        select: {
-          id: true,
-          ownerUserId: true,
-          sourceType: true,
-          itemId: true,
-          nameOverride: true,
-        },
-      }),
-    ]);
+  const [ownerRows, gameRows] = await Promise.all([
+    prisma.characterUser.findMany({
+      where: { characterId },
+      select: { userId: true },
+    }),
+    prisma.gameCharacter.findMany({
+      where: { characterId },
+      select: { gameId: true },
+    }),
+  ]);
   const ownerIds = ownerRows.map((row) => row.userId);
   const gameIds = gameRows.map((row) => row.gameId);
+  const [items, customItems, uniqueItems] = await Promise.all([
+    prisma.item.findMany({
+      select: { id: true, name: true, type: true },
+    }),
+    prisma.customItem.findMany({
+      select: { id: true, name: true, type: true, gameId: true },
+    }),
+    prisma.uniqueItem.findMany({
+      where: { ownerUserId: { in: ownerIds } },
+      select: {
+        id: true,
+        ownerUserId: true,
+        sourceType: true,
+        itemId: true,
+        nameOverride: true,
+      },
+    }),
+  ]);
 
   const itemsById = new Map<string, CatalogueName>(
     items.map((item) => [item.id, item])
