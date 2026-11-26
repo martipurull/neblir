@@ -52,7 +52,7 @@ function parseNpcListOpenState(raw: string): Record<string, boolean> {
   }
 }
 
-/** Open or closed NPC groups for one game, remembered in this browser tab only. */
+/** Open or closed NPC groups, and the NPCs and Enemies sections, for one game in this browser tab. */
 export function useNpcListOpenState(gameId: string) {
   const raw = useSyncExternalStore(
     subscribeNpcListOpenState,
