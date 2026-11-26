@@ -21,6 +21,7 @@ import {
   type SoldierFavouriteWeaponChoice,
   type SoldierFavouriteWeaponUpdate,
 } from "@/app/lib/types/path";
+import { responseShapeError } from "./responseShape";
 import { getUserSafeApiError } from "@/lib/userSafeError";
 import type {
   LevelUpAttributePath,
@@ -507,7 +508,7 @@ export async function getSoldierFavouriteWeaponChoices(
   const json: unknown = await response.json();
   const parsed = soldierFavouriteWeaponChoiceListSchema.safeParse(json);
   if (!parsed.success) {
-    throw new Error("Favourite weapons response did not match expected shape");
+    throw responseShapeError("Favourite weapons", parsed.error);
   }
   return parsed.data.weapons;
 }

@@ -143,6 +143,66 @@ describe("/api/characters/[id]/favourite-weapon PATCH", () => {
     expect(updatePathCharacterMock).not.toHaveBeenCalled();
   });
 
+  it("returns 404 when the Official weapon is missing", async () => {
+    parseFavourite({ sourceType: "GLOBAL_ITEM", recordId: "missing" });
+    getItemMock.mockResolvedValue(null);
+    const { PATCH } =
+      await import("@/app/api/characters/[id]/favourite-weapon/route");
+    const response = await invokeRoute(
+      PATCH,
+      makeAuthedRequest({}),
+      makeParams({ id: "char-1" })
+    );
+    expect(response.status).toBe(404);
+    const body = (await response.json()) as { message: string };
+    expect(body.message).toBe("Weapon not found in catalogue");
+    expect(updatePathCharacterMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the unique weapon is missing", async () => {
+    parseFavourite({ sourceType: "UNIQUE_ITEM", recordId: "missing" });
+    getResolvedUniqueItemMock.mockResolvedValue(null);
+    const { PATCH } =
+      await import("@/app/api/characters/[id]/favourite-weapon/route");
+    const response = await invokeRoute(
+      PATCH,
+      makeAuthedRequest({}),
+      makeParams({ id: "char-1" })
+    );
+    expect(response.status).toBe(404);
+    expect(updatePathCharacterMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the custom weapon is missing", async () => {
+    parseFavourite({ sourceType: "CUSTOM_ITEM", recordId: "missing" });
+    getCustomItemMock.mockResolvedValue(null);
+    const { PATCH } =
+      await import("@/app/api/characters/[id]/favourite-weapon/route");
+    const response = await invokeRoute(
+      PATCH,
+      makeAuthedRequest({}),
+      makeParams({ id: "char-1" })
+    );
+    expect(response.status).toBe(404);
+    expect(updatePathCharacterMock).not.toHaveBeenCalled();
+  });
+
+  it("clears the favourite weapon", async () => {
+    parseFavourite(null);
+    const { PATCH } =
+      await import("@/app/api/characters/[id]/favourite-weapon/route");
+    const response = await invokeRoute(
+      PATCH,
+      makeAuthedRequest({}),
+      makeParams({ id: "char-1" })
+    );
+    expect(response.status).toBe(200);
+    expect(updatePathCharacterMock).toHaveBeenCalledWith("pc-1", {
+      favouriteWeaponSourceType: null,
+      favouriteWeaponItemId: null,
+    });
+  });
+
   it("returns 400 when the Official item is not a weapon", async () => {
     parseFavourite({ sourceType: "GLOBAL_ITEM", recordId: "item-1" });
     getItemMock.mockResolvedValue({ id: "item-1", type: "GENERAL_ITEM" });
