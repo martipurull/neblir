@@ -3,6 +3,13 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 const STORAGE_PREFIX = "neblir:gm-npc-open:v1:";
 const EMPTY_RAW = "";
 
+/**
+ * Section keys in the same per-game tab memory as NPC groups.
+ * A colon cannot survive an NPC group fold, so these never match a group.
+ */
+export const GM_NPCS_SECTION_OPEN_KEY = "section:npcs";
+export const GM_ENEMIES_SECTION_OPEN_KEY = "section:enemies";
+
 const listeners = new Set<() => void>();
 
 function emitNpcListOpenState() {

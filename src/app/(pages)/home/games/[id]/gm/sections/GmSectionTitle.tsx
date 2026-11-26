@@ -1,8 +1,8 @@
 import React from "react";
 
-/** Shared class for section headings (also use on `<span>` inside collapsible headers). */
-const gmSectionTitleClassName = "text-base font-semibold text-black mb-6";
+/** Shared text style for section headings, including collapsible headers. */
+export const gmSectionTitleTextClassName = "text-base font-semibold text-black";
 
 export function GmSectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className={gmSectionTitleClassName}>{children}</h2>;
+  return <h2 className={`${gmSectionTitleTextClassName} mb-6`}>{children}</h2>;
 }
