@@ -87,7 +87,59 @@ describe("/api/bots route handlers", () => {
       id: "bot-1",
       name: "Loader",
       maxHp: 12,
+      description: "A hauler frame.",
     });
+  });
+
+  it("POST returns saved bot prose HTML unchanged and stores a blank action note as blank", async () => {
+    const description = "<p>A hauler frame.</p>";
+    const usage = "<p>Follows the holder.</p>";
+    const notes = "<p>Loud hydraulics.</p>";
+    const actionDescription = "<p>Scan the lane.</p>";
+    const actionNotes = "<p>Stay quiet.</p>";
+    createBotMock.mockImplementation(async (data: Record<string, unknown>) => ({
+      id: "bot-1",
+      ...data,
+    }));
+    const { POST } = await import("@/app/api/bots/route");
+
+    const response = await invokeRoute(
+      POST,
+      makeAuthedRequest({
+        ...officialBot,
+        description,
+        usage,
+        notes,
+        actions: [
+          {
+            name: "Scan",
+            description: actionDescription,
+            notes: actionNotes,
+            numberOfDice: 1,
+            attribute: null,
+            damage: null,
+          },
+          {
+            name: "Idle",
+            description: "",
+            notes: "",
+            numberOfDice: 0,
+            attribute: null,
+            damage: null,
+          },
+        ],
+      })
+    );
+
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body.description).toBe(description);
+    expect(body.usage).toBe(usage);
+    expect(body.notes).toBe(notes);
+    expect(body.actions[0].description).toBe(actionDescription);
+    expect(body.actions[0].notes).toBe(actionNotes);
+    expect(body.actions[1].description).toBeNull();
+    expect(body.actions[1].notes).toBeNull();
   });
 
   it("POST stores speed, max carry, and descriptive height and weight", async () => {

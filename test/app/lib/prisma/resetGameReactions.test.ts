@@ -46,6 +46,18 @@ const state = vi.hoisted(() => ({
   officialCaps: new Map<string, number>(),
 }));
 
+function assignById<Row extends { id: string }>(
+  rows: Row[],
+  id: string,
+  label: string,
+  assign: (row: Row) => void
+): Row {
+  const row = rows.find((candidate) => candidate.id === id);
+  if (!row) throw new Error(`Missing ${label} ${id}`);
+  assign(row);
+  return row;
+}
+
 function combatInfo(remaining: number, perRound: number) {
   return {
     armourCurrentHP: 0,
@@ -80,14 +92,10 @@ const tx = {
     update: async (args: {
       where: { id: string };
       data: { combatInformation: CharacterRow["combatInformation"] };
-    }) => {
-      const character = state.characters.find(
-        (row) => row.id === args.where.id
-      );
-      if (!character) throw new Error(`Missing character ${args.where.id}`);
-      character.combatInformation = args.data.combatInformation;
-      return character;
-    },
+    }) =>
+      assignById(state.characters, args.where.id, "character", (character) => {
+        character.combatInformation = args.data.combatInformation;
+      }),
   },
   enemyInstance: {
     findMany: async (args: { where: { gameId: string } }) =>
@@ -101,12 +109,10 @@ const tx = {
     update: async (args: {
       where: { id: string };
       data: { reactionsRemaining: number };
-    }) => {
-      const enemy = state.enemies.find((row) => row.id === args.where.id);
-      if (!enemy) throw new Error(`Missing enemy ${args.where.id}`);
-      enemy.reactionsRemaining = args.data.reactionsRemaining;
-      return enemy;
-    },
+    }) =>
+      assignById(state.enemies, args.where.id, "enemy", (enemy) => {
+        enemy.reactionsRemaining = args.data.reactionsRemaining;
+      }),
   },
   botCharacter: {
     findMany: async (args: {
@@ -125,12 +131,10 @@ const tx = {
     update: async (args: {
       where: { id: string };
       data: { reactionsRemaining: number };
-    }) => {
-      const holding = state.holdings.find((row) => row.id === args.where.id);
-      if (!holding) throw new Error(`Missing holding ${args.where.id}`);
-      holding.reactionsRemaining = args.data.reactionsRemaining;
-      return holding;
-    },
+    }) =>
+      assignById(state.holdings, args.where.id, "holding", (holding) => {
+        holding.reactionsRemaining = args.data.reactionsRemaining;
+      }),
   },
   bot: {
     findUnique: async (args: { where: { id: string } }) => {

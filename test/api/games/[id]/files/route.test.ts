@@ -174,6 +174,9 @@ describe("POST /api/games/[id]/files", () => {
       makeParams({ id: "g-1" })
     );
     expect(response.status).toBe(201);
+    await expect(response.json()).resolves.toMatchObject({
+      description: "Map of the industrial compound",
+    });
     expect(createGameFileMock).toHaveBeenCalledWith({
       gameId: "g-1",
       title: "Industrial compound map",

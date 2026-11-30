@@ -9,6 +9,10 @@ export const favouriteWeaponSourceTypeSchema = z.enum([
   "UNIQUE_ITEM",
 ]);
 
+export type FavouriteWeaponSourceType = z.infer<
+  typeof favouriteWeaponSourceTypeSchema
+>;
+
 /** Soldier favourite weapon shown on the path (display-only reminder). */
 const soldierFavouriteWeaponSchema = z.object({
   sourceType: favouriteWeaponSourceTypeSchema,
@@ -23,7 +27,7 @@ export type SoldierFavouriteWeapon = z.infer<
   typeof soldierFavouriteWeaponSchema
 >;
 
-export const soldierFavouriteWeaponChoiceSchema = z.object({
+const soldierFavouriteWeaponChoiceSchema = z.object({
   sourceType: favouriteWeaponSourceTypeSchema,
   id: z.string(),
   name: z.string(),

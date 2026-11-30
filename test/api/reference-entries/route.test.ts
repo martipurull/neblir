@@ -306,6 +306,50 @@ describe("/api/reference-entries route handlers", () => {
       expect(createReferenceEntryMock).not.toHaveBeenCalled();
     });
 
+    it("returns a lore summary's saved HTML unchanged and stores a blank summary blank", async () => {
+      getGameMock.mockResolvedValue({ id: "game-1", gameMaster: "gm-1" });
+      const summary = "<p>The vault fell before dawn.</p>";
+      createReferenceEntryMock.mockImplementation(
+        async (data: Record<string, unknown>) => ({
+          id: "r-1",
+          ...data,
+        })
+      );
+      const { POST } = await import("@/app/api/reference-entries/route");
+
+      const saved = await invokeRoute(
+        POST,
+        makeAuthedRequest(
+          {
+            category: "CAMPAIGN_LORE",
+            slug: "vault",
+            title: "The vault",
+            gameId: "game-1",
+            summary,
+          },
+          "gm-1"
+        )
+      );
+      expect(saved.status).toBe(201);
+      await expect(saved.json()).resolves.toMatchObject({ summary });
+
+      const blank = await invokeRoute(
+        POST,
+        makeAuthedRequest(
+          {
+            category: "CAMPAIGN_LORE",
+            slug: "empty",
+            title: "Empty",
+            gameId: "game-1",
+            summary: null,
+          },
+          "gm-1"
+        )
+      );
+      expect(blank.status).toBe(201);
+      await expect(blank.json()).resolves.toMatchObject({ summary: null });
+    });
+
     it("returns 201 for scoped entries created by the GM", async () => {
       getGameMock.mockResolvedValue({ id: "game-1", gameMaster: "gm-1" });
       createReferenceEntryMock.mockResolvedValue({ id: "r-1" });

@@ -4,8 +4,8 @@ import { GameFormModal } from "@/app/components/games/shared/GameFormModal";
 import { ChosenFileName } from "@/app/components/shared/ChosenFileName";
 import { FieldLabel } from "@/app/components/shared/FieldLabel";
 import { FilePicker } from "@/app/components/shared/FilePicker";
+import { GameModalRichTextField } from "@/app/components/games/shared/GameModalRichTextField";
 import { TextField } from "@/app/components/shared/TextField";
-import { TextArea } from "@/app/components/shared/TextArea";
 import {
   PDF_MAX_SIZE_BYTES,
   PDF_MAX_SIZE_LABEL,
@@ -43,6 +43,7 @@ export function CreateGameRecapModal({
   const isEditMode = mode === "edit" && Boolean(recap);
   const [title, setTitle] = useState(recap?.title ?? "");
   const [summary, setSummary] = useState(recap?.summary ?? "");
+  const [richTextSyncKey, setRichTextSyncKey] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -55,6 +56,7 @@ export function CreateGameRecapModal({
   const resetForm = () => {
     setTitle(recap?.title ?? "");
     setSummary(recap?.summary ?? "");
+    setRichTextSyncKey((key) => key + 1);
     setFile(null);
     setError(null);
   };
@@ -222,19 +224,14 @@ export function CreateGameRecapModal({
           disabled={submitting}
         />
       </div>
-      <div>
-        <FieldLabel id="game-recap-summary" label="Summary" />
-        <TextArea
-          id="game-recap-summary"
-          variant="dark"
-          value={summary}
-          onChange={(event) => setSummary(event.target.value)}
-          className="min-h-[88px]"
-          placeholder="Optional short summary"
-          rows={3}
-          disabled={submitting}
-        />
-      </div>
+      <GameModalRichTextField
+        id="game-recap-summary"
+        label="Summary"
+        value={summary}
+        onChange={setSummary}
+        disabled={submitting}
+        syncKey={richTextSyncKey}
+      />
       <div>
         <FieldLabel
           id="game-recap-file"

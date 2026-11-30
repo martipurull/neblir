@@ -10,7 +10,6 @@ import { FieldLabel } from "@/app/components/shared/FieldLabel";
 import { ImageUploadDropzone } from "@/app/components/shared/ImageUploadDropzone";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
 import { TextField } from "@/app/components/shared/TextField";
-import { TextArea } from "@/app/components/shared/TextArea";
 import { useImageUpload } from "@/hooks/use-image-upload";
 import {
   uniqueVehicleCreateSchema,
@@ -665,22 +664,15 @@ function CreateUniqueVehicleModalBody({
                   min={0}
                   placeholder="0"
                 />
-                <div>
-                  <FieldLabel
-                    id="unique-vehicle-description"
-                    label="Description"
-                    variant="dark"
-                    required
-                  />
-                  <TextArea
-                    id="unique-vehicle-description"
-                    variant="dark"
-                    value={descriptionOverride}
-                    onChange={(e) => setDescriptionOverride(e.target.value)}
-                    rows={4}
-                    disabled={submitting || loadingEdit}
-                  />
-                </div>
+                <GameModalRichTextField
+                  id="unique-vehicle-description"
+                  label="Description"
+                  value={descriptionOverride}
+                  onChange={setDescriptionOverride}
+                  disabled={submitting || loadingEdit}
+                  required
+                  syncKey={richTextSyncKey}
+                />
               </>
             ) : null}
             <div>

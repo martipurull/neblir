@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/app/components/shared/Button";
+import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import { ModalShell } from "@/app/components/shared/ModalShell";
 import { PrivateRollCheckbox } from "@/app/components/shared/PrivateRollCheckbox";
 import {
@@ -171,7 +172,10 @@ export function BotActionRollModal({
           <p className="text-sm text-white/70">{request.itemName}</p>
         ) : null}
         {action.description ? (
-          <p className="text-sm text-white/80">{action.description}</p>
+          <StoredRichTextHtml
+            content={action.description}
+            className="text-sm text-white/80"
+          />
         ) : null}
         <p className="text-sm text-white/90">
           To hit: {action.toHitPool} dice

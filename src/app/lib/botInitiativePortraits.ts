@@ -1,5 +1,5 @@
 import { botHoldingSource } from "@/app/lib/botHoldingView";
-import { getBotsByIds } from "@/app/lib/prisma/bot";
+import { officialBotImageById } from "@/app/lib/prisma/bot";
 import { listBotCharacterRowsForCharacters } from "@/app/lib/prisma/botCharacter";
 import { listUniqueBotPortraitSources } from "@/app/lib/prisma/uniqueBot";
 
@@ -34,13 +34,10 @@ export async function loadBotInitiativePortraits(
         .map((row) => row.botId)
     ),
   ];
-  const [official, unique] = await Promise.all([
-    officialIds.length > 0 ? getBotsByIds(officialIds) : Promise.resolve([]),
+  const [officialImageById, unique] = await Promise.all([
+    officialBotImageById(officialIds),
     listUniqueBotPortraitSources(uniqueIds),
   ]);
-  const officialImageById = new Map(
-    official.map((bot) => [bot.id, bot.imageKey ?? null])
-  );
   const uniqueById = new Map(unique.map((row) => [row.id, row]));
 
   return rows.map((row) => {

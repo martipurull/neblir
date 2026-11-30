@@ -1,9 +1,14 @@
 import type { ItemSourceType, Prisma } from "@prisma/client";
-import type { SoldierFavouriteWeapon } from "@/app/lib/types/path";
+import type {
+  FavouriteWeaponSourceType,
+  SoldierFavouriteWeapon,
+  SoldierFavouriteWeaponChoice,
+} from "@/app/lib/types/path";
 import {
+  isFavouriteWeaponSourceType,
+  officialFavouriteWeaponSourceMatch,
   readResolvedWeapon,
   soldierFavouriteWeaponRejection,
-  type FavouriteWeaponSourceType,
 } from "@/app/lib/soldierFavouriteWeapon";
 import { getCustomItem } from "./customItem";
 import { getItem } from "./item";
@@ -34,10 +39,14 @@ type CustomWeaponRow = {
   gameId: string;
 };
 
-type SoldierFavouriteWeaponChoice = {
-  sourceType: FavouriteWeaponSourceType;
+type LoadedFavouriteWeapon = {
   id: string;
+  itemType: string | null;
   name: string;
+  description: string;
+  imageKey: string | null;
+  ownerUserId: string | null;
+  gameId: string | null;
 };
 
 function displayName(
@@ -90,71 +99,48 @@ export async function listSoldierFavouriteWeaponChoices(
     customItems.map((item) => [item.id, item])
   );
 
-  const official = items.flatMap((item) => {
-    if (
-      soldierFavouriteWeaponRejection({
-        sourceType: "GLOBAL_ITEM",
-        itemType: item.type,
-        characterOwnerIds: ownerIds,
-        characterGameIds: gameIds,
-      }) != null
-    ) {
-      return [];
-    }
-    return [
-      {
-        sourceType: "GLOBAL_ITEM" as const,
-        id: item.id,
-        name: item.name,
-      },
-    ];
-  });
+  const official = items.flatMap((item) =>
+    eligibleChoice("GLOBAL_ITEM", item.id, item.name, {
+      sourceType: "GLOBAL_ITEM",
+      itemType: item.type,
+      characterOwnerIds: ownerIds,
+      characterGameIds: gameIds,
+    })
+  );
 
   const unique = uniqueItems.flatMap((item) => {
     const resolved = resolveUniqueWeapon(item, itemsById, customById);
-    if (
-      soldierFavouriteWeaponRejection({
-        sourceType: "UNIQUE_ITEM",
-        itemType: resolved?.itemType,
-        ownerUserId: item.ownerUserId,
-        characterOwnerIds: ownerIds,
-        characterGameIds: gameIds,
-      }) != null ||
-      resolved == null
-    ) {
-      return [];
-    }
-    return [
-      {
-        sourceType: "UNIQUE_ITEM" as const,
-        id: item.id,
-        name: resolved.name,
-      },
-    ];
+    if (resolved == null) return [];
+    return eligibleChoice("UNIQUE_ITEM", item.id, resolved.name, {
+      sourceType: "UNIQUE_ITEM",
+      itemType: resolved.itemType,
+      ownerUserId: item.ownerUserId,
+      characterOwnerIds: ownerIds,
+      characterGameIds: gameIds,
+    });
   });
 
-  const custom = customItems.flatMap((item) => {
-    if (
-      soldierFavouriteWeaponRejection({
-        sourceType: "CUSTOM_ITEM",
-        itemType: item.type,
-        gameId: item.gameId,
-        characterOwnerIds: ownerIds,
-        characterGameIds: gameIds,
-      }) != null
-    ) {
-      return [];
-    }
-    return [
-      {
-        sourceType: "CUSTOM_ITEM" as const,
-        id: item.id,
-        name: item.name,
-      },
-    ];
-  });
+  const custom = customItems.flatMap((item) =>
+    eligibleChoice("CUSTOM_ITEM", item.id, item.name, {
+      sourceType: "CUSTOM_ITEM",
+      itemType: item.type,
+      gameId: item.gameId,
+      characterOwnerIds: ownerIds,
+      characterGameIds: gameIds,
+    })
+  );
 
   return [...official, ...unique, ...custom];
+}
+
+function eligibleChoice(
+  sourceType: FavouriteWeaponSourceType,
+  id: string,
+  name: string,
+  input: Parameters<typeof soldierFavouriteWeaponRejection>[0]
+): SoldierFavouriteWeaponChoice[] {
+  if (soldierFavouriteWeaponRejection(input) != null) return [];
+  return [{ sourceType, id, name }];
 }
 
 function resolveUniqueWeapon(
@@ -198,47 +184,65 @@ function weaponCard(
   };
 }
 
+export async function loadFavouriteWeaponRecord(
+  sourceType: FavouriteWeaponSourceType,
+  recordId: string
+): Promise<LoadedFavouriteWeapon | null> {
+  if (sourceType === "GLOBAL_ITEM") {
+    const item = await getItem(recordId);
+    if (!item) return null;
+    return {
+      id: item.id,
+      itemType: item.type,
+      name: item.name,
+      description: item.description ?? "",
+      imageKey: item.imageKey ?? null,
+      ownerUserId: null,
+      gameId: null,
+    };
+  }
+  if (sourceType === "UNIQUE_ITEM") {
+    const unique = await getResolvedUniqueItem(recordId);
+    if (!unique) return null;
+    const resolved = readResolvedWeapon(unique.resolvedItem);
+    return {
+      id: recordId,
+      itemType: resolved?.type ?? null,
+      name: resolved?.name ?? "",
+      description: resolved?.description ?? "",
+      imageKey: resolved?.imageKey ?? null,
+      ownerUserId: unique.ownerUserId,
+      gameId: null,
+    };
+  }
+  const custom = await getCustomItem(recordId);
+  if (!custom) return null;
+  return {
+    id: custom.id,
+    itemType: custom.type,
+    name: custom.name,
+    description: custom.description ?? "",
+    imageKey: custom.imageKey ?? null,
+    ownerUserId: null,
+    gameId: custom.gameId,
+  };
+}
+
 export async function presentStoredFavouriteWeapon(
   sourceType: ItemSourceType | null,
   recordId: string | null
 ): Promise<SoldierFavouriteWeapon | null> {
   if (recordId == null) return null;
   const source = sourceType ?? "GLOBAL_ITEM";
-  if (source === "STANDALONE") return null;
-
-  if (source === "GLOBAL_ITEM") {
-    const item = await getItem(recordId);
-    if (item?.type !== "WEAPON") return null;
-    return weaponCard(
-      "GLOBAL_ITEM",
-      item.id,
-      item.name,
-      item.description,
-      item.imageKey
-    );
-  }
-
-  if (source === "UNIQUE_ITEM") {
-    const unique = await getResolvedUniqueItem(recordId);
-    const resolved = readResolvedWeapon(unique?.resolvedItem);
-    if (resolved?.type !== "WEAPON") return null;
-    return weaponCard(
-      "UNIQUE_ITEM",
-      recordId,
-      resolved.name,
-      resolved.description,
-      resolved.imageKey
-    );
-  }
-
-  const custom = await getCustomItem(recordId);
-  if (custom?.type !== "WEAPON") return null;
+  if (!isFavouriteWeaponSourceType(source)) return null;
+  const loaded = await loadFavouriteWeaponRecord(source, recordId);
+  if (loaded?.itemType !== "WEAPON") return null;
   return weaponCard(
-    "CUSTOM_ITEM",
-    custom.id,
-    custom.name,
-    custom.description,
-    custom.imageKey
+    source,
+    loaded.id,
+    loaded.name,
+    loaded.description,
+    loaded.imageKey
   );
 }
 
@@ -252,12 +256,7 @@ export async function clearFavouriteWeaponPointers(
     where: {
       favouriteWeaponItemId: { in: recordIds },
       ...(sourceType === "GLOBAL_ITEM"
-        ? {
-            OR: [
-              { favouriteWeaponSourceType: "GLOBAL_ITEM" as const },
-              { favouriteWeaponSourceType: null },
-            ],
-          }
+        ? officialFavouriteWeaponSourceMatch()
         : { favouriteWeaponSourceType: sourceType }),
     },
     data: {

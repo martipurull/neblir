@@ -7,8 +7,8 @@ import { PromoteCustomTemplateSection } from "@/app/components/games/PromoteCust
 import { GameFormModal } from "@/app/components/games/shared/GameFormModal";
 import { ModalNumberField } from "@/app/components/games/shared/ModalNumberField";
 import { Checkbox } from "@/app/components/shared/Checkbox";
+import { GameModalRichTextField } from "@/app/components/games/shared/GameModalRichTextField";
 import { FieldLabel } from "@/app/components/shared/FieldLabel";
-import { TextArea } from "@/app/components/shared/TextArea";
 import { TextField } from "@/app/components/shared/TextField";
 import { botOpenEndedStatLabel } from "@/app/lib/botFieldLabels";
 import {
@@ -116,6 +116,7 @@ function CreateCustomBotModalBody({
   const [loadingEdit, setLoadingEdit] = useState(isEdit);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [richTextSyncKey, setRichTextSyncKey] = useState(0);
 
   useEffect(() => {
     if (!editCustomBotId) return;
@@ -137,6 +138,7 @@ function CreateCustomBotModalBody({
         setDescription(next.description);
         setUsage(next.usage);
         setNotes(next.notes);
+        setRichTextSyncKey((key) => key + 1);
         setActions(next.actions);
         setAdditionalActions(next.additionalActions);
         setMembersCanModify(next.membersCanModify);
@@ -331,39 +333,30 @@ function CreateCustomBotModalBody({
         required={false}
         placeholder="No cap"
       />
-      <div>
-        <FieldLabel id="custom-bot-description" label="Description" />
-        <TextArea
-          id="custom-bot-description"
-          variant="dark"
-          rows={3}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          disabled={busy}
-        />
-      </div>
-      <div>
-        <FieldLabel id="custom-bot-usage" label="Usage" />
-        <TextArea
-          id="custom-bot-usage"
-          variant="dark"
-          rows={3}
-          value={usage}
-          onChange={(event) => setUsage(event.target.value)}
-          disabled={busy}
-        />
-      </div>
-      <div>
-        <FieldLabel id="custom-bot-notes" label="Notes" />
-        <TextArea
-          id="custom-bot-notes"
-          variant="dark"
-          rows={3}
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          disabled={busy}
-        />
-      </div>
+      <GameModalRichTextField
+        id="custom-bot-description"
+        label="Description"
+        value={description}
+        onChange={setDescription}
+        disabled={busy}
+        syncKey={richTextSyncKey}
+      />
+      <GameModalRichTextField
+        id="custom-bot-usage"
+        label="Usage"
+        value={usage}
+        onChange={setUsage}
+        disabled={busy}
+        syncKey={richTextSyncKey}
+      />
+      <GameModalRichTextField
+        id="custom-bot-notes"
+        label="Notes"
+        value={notes}
+        onChange={setNotes}
+        disabled={busy}
+        syncKey={richTextSyncKey}
+      />
       <BotActionListEditor
         idPrefix="custom-bot-actions"
         title="Bot actions"

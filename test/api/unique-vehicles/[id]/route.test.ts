@@ -77,6 +77,38 @@ describe("/api/unique-vehicles/[id] route handlers", () => {
     expect(response.status).toBe(403);
   });
 
+  it("GET returns 200 for the owner of a vehicle with no game", async () => {
+    getResolvedUniqueVehicleMock.mockResolvedValue({
+      id: "u-1",
+      ownerUserId: "user-1",
+      gameId: null,
+    });
+    const { GET } = await import("@/app/api/unique-vehicles/[id]/route");
+    const response = await invokeRoute(
+      GET,
+      makeAuthedRequest(undefined, "user-1"),
+      makeParams({ id: "u-1" })
+    );
+    expect(response.status).toBe(200);
+    expect(userIsInGameMock).not.toHaveBeenCalled();
+  });
+
+  it("GET returns 403 for a vehicle with no game when the requester is not the owner", async () => {
+    getResolvedUniqueVehicleMock.mockResolvedValue({
+      id: "u-1",
+      ownerUserId: "user-2",
+      gameId: null,
+    });
+    const { GET } = await import("@/app/api/unique-vehicles/[id]/route");
+    const response = await invokeRoute(
+      GET,
+      makeAuthedRequest(undefined, "user-1"),
+      makeParams({ id: "u-1" })
+    );
+    expect(response.status).toBe(403);
+    expect(userIsInGameMock).not.toHaveBeenCalled();
+  });
+
   it("GET returns 200 when requester owns vehicle", async () => {
     getResolvedUniqueVehicleMock.mockResolvedValue({
       id: "u-1",
@@ -113,6 +145,24 @@ describe("/api/unique-vehicles/[id] route handlers", () => {
     expect(response.status).toBe(400);
   });
 
+  it("PATCH returns 404 when the unique vehicle has no game", async () => {
+    getUniqueVehicleMock.mockResolvedValue({
+      id: "u-1",
+      ownerUserId: "user-1",
+      gameId: null,
+    });
+    const { PATCH } = await import("@/app/api/unique-vehicles/[id]/route");
+    const response = await invokeRoute(
+      PATCH,
+      makeAuthedRequest({ notesOverride: "ok" }, "user-1"),
+      makeParams({ id: "u-1" })
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ message: "Game not found" });
+    expect(getGameMock).not.toHaveBeenCalled();
+    expect(updateUniqueVehicleMock).not.toHaveBeenCalled();
+  });
+
   it("PATCH returns 200 on success for owner", async () => {
     getUniqueVehicleMock.mockResolvedValue({
       id: "u-1",
@@ -136,6 +186,24 @@ describe("/api/unique-vehicles/[id] route handlers", () => {
       makeParams({ id: "u-1" })
     );
     expect(response.status).toBe(200);
+  });
+
+  it("DELETE returns 404 when the unique vehicle has no game", async () => {
+    getUniqueVehicleMock.mockResolvedValue({
+      id: "u-1",
+      ownerUserId: "user-1",
+      gameId: null,
+    });
+    const { DELETE } = await import("@/app/api/unique-vehicles/[id]/route");
+    const response = await invokeRoute(
+      DELETE,
+      makeAuthedRequest(undefined, "user-1"),
+      makeParams({ id: "u-1" })
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ message: "Game not found" });
+    expect(getGameMock).not.toHaveBeenCalled();
+    expect(deleteUniqueVehicleMock).not.toHaveBeenCalled();
   });
 
   it("DELETE returns 204 on success for game master", async () => {

@@ -180,6 +180,40 @@ describe("PATCH /api/games/[id]/recaps/[recapId]", () => {
     expect(s3SendMock).not.toHaveBeenCalled();
   });
 
+  it("returns a recap summary's saved HTML unchanged and stores a blank summary blank", async () => {
+    const summary = "<p>The crew opened the red vault.</p>";
+    getGameMock.mockResolvedValue({ gameMaster: "gm-1" });
+    getGameRecapByIdMock.mockResolvedValue(existingRecap);
+    updateGameRecapMock.mockImplementation(
+      async (_id: string, data: Record<string, unknown>) => ({
+        ...existingRecap,
+        ...data,
+      })
+    );
+    const { PATCH } =
+      await import("@/app/api/games/[id]/recaps/[recapId]/route");
+
+    const saved = await invokeRoute(
+      PATCH,
+      makeAuthedRequest({ title: "Updated title", summary }, "gm-1"),
+      makeParams({ id: "g-1", recapId: "r-1" })
+    );
+    expect(saved.status).toBe(200);
+    await expect(saved.json()).resolves.toMatchObject({ summary });
+    expect(updateGameRecapMock).toHaveBeenCalledWith("r-1", {
+      title: "Updated title",
+      summary,
+    });
+
+    const blank = await invokeRoute(
+      PATCH,
+      makeAuthedRequest({ title: "Updated title", summary: null }, "gm-1"),
+      makeParams({ id: "g-1", recapId: "r-1" })
+    );
+    expect(blank.status).toBe(200);
+    await expect(blank.json()).resolves.toMatchObject({ summary: null });
+  });
+
   it("replaces PDF and deletes the previous object after update", async () => {
     getGameMock.mockResolvedValue({ gameMaster: "gm-1" });
     getGameRecapByIdMock.mockResolvedValue(existingRecap);

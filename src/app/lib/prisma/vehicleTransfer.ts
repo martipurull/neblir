@@ -2,7 +2,7 @@ import { vehicleCargoItemLocation } from "@/app/lib/constants/inventory";
 import type { VehicleSourceType } from "@/app/lib/types/vehicle";
 import { prisma } from "./client";
 import {
-  characterIsInGame,
+  bothCharactersAreInGame,
   charactersShareAnyGame,
   viewerCanGiveItemToRecipient,
 } from "./gameCharacter";
@@ -57,13 +57,11 @@ export async function validateVehicleTransferParties(
       };
     }
 
-    const [fromInGame, toInGame] =
-      template.gameId == null
-        ? [false, false]
-        : await Promise.all([
-            characterIsInGame(template.gameId, fromCharacterId),
-            characterIsInGame(template.gameId, toCharacterId),
-          ]);
+    const [fromInGame, toInGame] = await bothCharactersAreInGame(
+      template.gameId,
+      fromCharacterId,
+      toCharacterId
+    );
     if (!fromInGame || !toInGame) {
       return {
         message:

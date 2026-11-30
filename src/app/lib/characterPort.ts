@@ -405,16 +405,16 @@ const characterPortFileSchema = z.object({
 export type CharacterPortFile = z.infer<typeof characterPortFileSchema>;
 export type CharacterPortSheet = z.infer<typeof sheetSchema>;
 
-type Bag = Record<string, unknown>;
+type SourceOverrideFields = Record<string, unknown>;
 
-export type SourceUniqueItem = Bag & {
+export type SourceUniqueItem = SourceOverrideFields & {
   id: string;
   sourceType: "GLOBAL_ITEM" | "CUSTOM_ITEM" | "STANDALONE" | "UNIQUE_ITEM";
   itemId?: string | null;
   itemType?: "GENERAL_ITEM" | "WEAPON" | null;
 };
 
-export type SourceCustomItem = Bag & {
+export type SourceCustomItem = SourceOverrideFields & {
   id: string;
   name: string;
   type: "GENERAL_ITEM" | "WEAPON";
@@ -422,7 +422,7 @@ export type SourceCustomItem = Bag & {
   weight?: number | null;
 };
 
-export type SourceUniqueVehicle = Bag & {
+export type SourceUniqueVehicle = SourceOverrideFields & {
   id: string;
   sourceType:
     | "GLOBAL_VEHICLE"
@@ -432,19 +432,19 @@ export type SourceUniqueVehicle = Bag & {
   vehicleId?: string | null;
 };
 
-export type SourceCustomVehicle = Bag & {
+export type SourceCustomVehicle = SourceOverrideFields & {
   id: string;
   name: string;
   imageKey?: string | null;
 };
 
-export type SourceUniqueBot = Bag & {
+export type SourceUniqueBot = SourceOverrideFields & {
   id: string;
   sourceType: "OFFICIAL" | "CUSTOM" | "STANDALONE";
   botId?: string | null;
 };
 
-export type SourceCustomBot = Bag & {
+export type SourceCustomBot = SourceOverrideFields & {
   id: string;
   name: string;
   imageKey?: string | null;
@@ -608,6 +608,7 @@ export type CharacterPortGateway = {
     mediaType: string;
     bytes: Uint8Array;
   }): Promise<string>;
+  deleteImage(key: string): Promise<void>;
   insertImportedCharacter(draft: ImportedCharacter): Promise<void>;
 };
 
@@ -638,7 +639,7 @@ function nullableStringList(value: unknown): string[] | null {
 }
 
 function pickNumbers(
-  source: Bag,
+  source: SourceOverrideFields,
   keys: readonly string[]
 ): Record<string, number | null> {
   const out: Record<string, number | null> = {};
@@ -667,7 +668,7 @@ function itemFromCustom(
   custom: SourceCustomItem,
   localId: string
 ): EmbeddedUniqueItem {
-  const bag = custom as Bag;
+  const overrides = custom as SourceOverrideFields;
   return {
     localId,
     sourceType: "STANDALONE",
@@ -676,37 +677,37 @@ function itemFromCustom(
     nameOverride: custom.name,
     imageKeyOverride: text(custom.imageKey),
     weightOverride: numberOrNull(custom.weight),
-    descriptionOverride: text(bag.description),
-    notesOverride: text(bag.notes),
-    usageOverride: text(bag.usage),
-    attackRollOverride: stringList(bag.attackRoll),
-    damageOverride: bag.damage ?? null,
-    costInfoOverride: text(bag.costInfo),
+    descriptionOverride: text(overrides.description),
+    notesOverride: text(overrides.notes),
+    usageOverride: text(overrides.usage),
+    attackRollOverride: stringList(overrides.attackRoll),
+    damageOverride: overrides.damage ?? null,
+    costInfoOverride: text(overrides.costInfo),
     specialTag: null,
-    equippableOverride: boolOrNull(bag.equippable),
-    equipSlotTypesOverride: stringList(bag.equipSlotTypes),
-    vehicleMountableOverride: boolOrNull(bag.vehicleMountable),
-    botInstallableOverride: boolOrNull(bag.botInstallable),
-    botActionsOverride: bag.botActions ?? null,
-    modifiesAttributeOverride: text(bag.modifiesAttribute),
-    modifiesSkillOverride: text(bag.modifiesSkill),
-    isSpeedAlteredOverride: boolOrNull(bag.isSpeedAltered),
+    equippableOverride: boolOrNull(overrides.equippable),
+    equipSlotTypesOverride: stringList(overrides.equipSlotTypes),
+    vehicleMountableOverride: boolOrNull(overrides.vehicleMountable),
+    botInstallableOverride: boolOrNull(overrides.botInstallable),
+    botActionsOverride: overrides.botActions ?? null,
+    modifiesAttributeOverride: text(overrides.modifiesAttribute),
+    modifiesSkillOverride: text(overrides.modifiesSkill),
+    isSpeedAlteredOverride: boolOrNull(overrides.isSpeedAltered),
     ...pickNumbers(
       {
-        attackMeleeBonusOverride: bag.attackMeleeBonus,
-        attackRangeBonusOverride: bag.attackRangeBonus,
-        attackThrowBonusOverride: bag.attackThrowBonus,
-        defenceMeleeBonusOverride: bag.defenceMeleeBonus,
-        defenceRangeBonusOverride: bag.defenceRangeBonus,
-        gridAttackBonusOverride: bag.gridAttackBonus,
-        gridDefenceBonusOverride: bag.gridDefenceBonus,
-        effectiveRangeOverride: bag.effectiveRange,
-        maxRangeOverride: bag.maxRange,
-        confCostOverride: bag.confCost,
-        equipSlotCostOverride: bag.equipSlotCost,
-        maxUsesOverride: bag.maxUses,
-        attributeModOverride: bag.attributeMod,
-        skillModOverride: bag.skillMod,
+        attackMeleeBonusOverride: overrides.attackMeleeBonus,
+        attackRangeBonusOverride: overrides.attackRangeBonus,
+        attackThrowBonusOverride: overrides.attackThrowBonus,
+        defenceMeleeBonusOverride: overrides.defenceMeleeBonus,
+        defenceRangeBonusOverride: overrides.defenceRangeBonus,
+        gridAttackBonusOverride: overrides.gridAttackBonus,
+        gridDefenceBonusOverride: overrides.gridDefenceBonus,
+        effectiveRangeOverride: overrides.effectiveRange,
+        maxRangeOverride: overrides.maxRange,
+        confCostOverride: overrides.confCost,
+        equipSlotCostOverride: overrides.equipSlotCost,
+        maxUsesOverride: overrides.maxUses,
+        attributeModOverride: overrides.attributeMod,
+        skillModOverride: overrides.skillMod,
       },
       itemNumberKeys
     ),
@@ -717,52 +718,58 @@ function overlayItem(
   base: EmbeddedUniqueItem,
   unique: SourceUniqueItem
 ): EmbeddedUniqueItem {
-  const bag = unique as Bag;
+  const overrides = unique as SourceOverrideFields;
   return {
     ...base,
     localId: unique.id,
-    nameOverride: preferText(bag.nameOverride, base.nameOverride),
-    imageKeyOverride: preferText(bag.imageKeyOverride, base.imageKeyOverride),
-    weightOverride: preferNumber(bag.weightOverride, base.weightOverride),
+    nameOverride: preferText(overrides.nameOverride, base.nameOverride),
+    imageKeyOverride: preferText(
+      overrides.imageKeyOverride,
+      base.imageKeyOverride
+    ),
+    weightOverride: preferNumber(overrides.weightOverride, base.weightOverride),
     descriptionOverride: preferText(
-      bag.descriptionOverride,
+      overrides.descriptionOverride,
       base.descriptionOverride
     ),
-    notesOverride: preferText(bag.notesOverride, base.notesOverride),
-    usageOverride: preferText(bag.usageOverride, base.usageOverride),
+    notesOverride: preferText(overrides.notesOverride, base.notesOverride),
+    usageOverride: preferText(overrides.usageOverride, base.usageOverride),
     attackRollOverride: preferList(
-      bag.attackRollOverride,
+      overrides.attackRollOverride,
       base.attackRollOverride
     ),
-    damageOverride: bag.damageOverride ?? base.damageOverride,
-    costInfoOverride: preferText(bag.costInfoOverride, base.costInfoOverride),
-    specialTag: preferText(bag.specialTag, base.specialTag),
+    damageOverride: overrides.damageOverride ?? base.damageOverride,
+    costInfoOverride: preferText(
+      overrides.costInfoOverride,
+      base.costInfoOverride
+    ),
+    specialTag: preferText(overrides.specialTag, base.specialTag),
     equippableOverride: preferBool(
-      bag.equippableOverride,
+      overrides.equippableOverride,
       base.equippableOverride
     ),
     equipSlotTypesOverride:
-      nullableStringList(bag.equipSlotTypesOverride) ??
+      nullableStringList(overrides.equipSlotTypesOverride) ??
       base.equipSlotTypesOverride,
     vehicleMountableOverride: preferBool(
-      bag.vehicleMountableOverride,
+      overrides.vehicleMountableOverride,
       base.vehicleMountableOverride
     ),
     botInstallableOverride: preferBool(
-      bag.botInstallableOverride,
+      overrides.botInstallableOverride,
       base.botInstallableOverride
     ),
-    botActionsOverride: bag.botActionsOverride ?? base.botActionsOverride,
+    botActionsOverride: overrides.botActionsOverride ?? base.botActionsOverride,
     modifiesAttributeOverride: preferText(
-      bag.modifiesAttributeOverride,
+      overrides.modifiesAttributeOverride,
       base.modifiesAttributeOverride
     ),
     modifiesSkillOverride: preferText(
-      bag.modifiesSkillOverride,
+      overrides.modifiesSkillOverride,
       base.modifiesSkillOverride
     ),
     isSpeedAlteredOverride: preferBool(
-      bag.isSpeedAlteredOverride,
+      overrides.isSpeedAlteredOverride,
       base.isSpeedAlteredOverride
     ),
     itemType: unique.itemType ?? base.itemType,
@@ -770,7 +777,7 @@ function overlayItem(
       itemNumberKeys.map((key) => [
         key,
         preferNumber(
-          bag[key],
+          overrides[key],
           numberOrNull(base[key as keyof EmbeddedUniqueItem])
         ),
       ])
@@ -792,7 +799,7 @@ function itemFromUnique(
   }
   const standalone =
     unique.sourceType === "STANDALONE" || unique.itemId == null;
-  const bag = unique as Bag;
+  const overrides = unique as SourceOverrideFields;
   return overlayItem(
     {
       localId: unique.id,
@@ -819,7 +826,7 @@ function itemFromUnique(
       isSpeedAlteredOverride: null,
       ...pickNumbers({}, itemNumberKeys),
     },
-    { ...bag, id: unique.id, sourceType: unique.sourceType }
+    { ...overrides, id: unique.id, sourceType: unique.sourceType }
   );
 }
 
@@ -827,42 +834,42 @@ function vehicleFromCustom(
   custom: SourceCustomVehicle,
   localId: string
 ): EmbeddedUniqueVehicle {
-  const bag = custom as Bag;
+  const overrides = custom as SourceOverrideFields;
   return {
     localId,
     sourceType: "STANDALONE",
     vehicleId: null,
     nameOverride: custom.name,
-    brandOverride: text(bag.brand),
+    brandOverride: text(overrides.brand),
     imageKeyOverride: text(custom.imageKey),
-    costInfoOverride: text(bag.costInfo),
-    descriptionOverride: text(bag.description),
-    notesOverride: text(bag.notes),
+    costInfoOverride: text(overrides.costInfo),
+    descriptionOverride: text(overrides.description),
+    notesOverride: text(overrides.notes),
     specialTag: null,
-    locomotionModesOverride: stringList(bag.locomotionModes).filter(
+    locomotionModesOverride: stringList(overrides.locomotionModes).filter(
       (mode): mode is "LAND" | "AIR" | "SEA" | "SNOW" =>
         mode === "LAND" || mode === "AIR" || mode === "SEA" || mode === "SNOW"
     ),
     vehicleSizeCategoryOverride:
-      bag.vehicleSizeCategory === "LIGHT" ||
-      bag.vehicleSizeCategory === "STANDARD" ||
-      bag.vehicleSizeCategory === "HEAVY"
-        ? bag.vehicleSizeCategory
+      overrides.vehicleSizeCategory === "LIGHT" ||
+      overrides.vehicleSizeCategory === "STANDARD" ||
+      overrides.vehicleSizeCategory === "HEAVY"
+        ? overrides.vehicleSizeCategory
         : null,
     ...pickNumbers(
       {
-        yearOverride: bag.year,
-        confCostOverride: bag.confCost,
-        maxHpOverride: bag.maxHp,
-        travelSpeedKmhOverride: bag.travelSpeedKmh,
-        combatSpeedMetresOverride: bag.combatSpeedMetres,
-        manoeuvrabilityOverride: bag.manoeuvrability,
-        accelerationOverride: bag.acceleration,
-        weightOverride: bag.weight,
-        heightMetresOverride: bag.heightMetres,
-        maxCargoWeightKgOverride: bag.maxCargoWeightKg,
-        maxMountedItemsOverride: bag.maxMountedItems,
-        maxPassengersOverride: bag.maxPassengers,
+        yearOverride: overrides.year,
+        confCostOverride: overrides.confCost,
+        maxHpOverride: overrides.maxHp,
+        travelSpeedKmhOverride: overrides.travelSpeedKmh,
+        combatSpeedMetresOverride: overrides.combatSpeedMetres,
+        manoeuvrabilityOverride: overrides.manoeuvrability,
+        accelerationOverride: overrides.acceleration,
+        weightOverride: overrides.weight,
+        heightMetresOverride: overrides.heightMetres,
+        maxCargoWeightKgOverride: overrides.maxCargoWeightKg,
+        maxMountedItemsOverride: overrides.maxMountedItems,
+        maxPassengersOverride: overrides.maxPassengers,
       },
       vehicleNumberKeys
     ),
@@ -873,21 +880,27 @@ function overlayVehicle(
   base: EmbeddedUniqueVehicle,
   unique: SourceUniqueVehicle
 ): EmbeddedUniqueVehicle {
-  const bag = unique as Bag;
-  const modes = stringList(bag.locomotionModesOverride);
+  const overrides = unique as SourceOverrideFields;
+  const modes = stringList(overrides.locomotionModesOverride);
   return {
     ...base,
     localId: unique.id,
-    nameOverride: preferText(bag.nameOverride, base.nameOverride),
-    brandOverride: preferText(bag.brandOverride, base.brandOverride),
-    imageKeyOverride: preferText(bag.imageKeyOverride, base.imageKeyOverride),
-    costInfoOverride: preferText(bag.costInfoOverride, base.costInfoOverride),
+    nameOverride: preferText(overrides.nameOverride, base.nameOverride),
+    brandOverride: preferText(overrides.brandOverride, base.brandOverride),
+    imageKeyOverride: preferText(
+      overrides.imageKeyOverride,
+      base.imageKeyOverride
+    ),
+    costInfoOverride: preferText(
+      overrides.costInfoOverride,
+      base.costInfoOverride
+    ),
     descriptionOverride: preferText(
-      bag.descriptionOverride,
+      overrides.descriptionOverride,
       base.descriptionOverride
     ),
-    notesOverride: preferText(bag.notesOverride, base.notesOverride),
-    specialTag: preferText(bag.specialTag, base.specialTag),
+    notesOverride: preferText(overrides.notesOverride, base.notesOverride),
+    specialTag: preferText(overrides.specialTag, base.specialTag),
     locomotionModesOverride:
       modes.length > 0
         ? modes.filter(
@@ -899,16 +912,16 @@ function overlayVehicle(
           )
         : base.locomotionModesOverride,
     vehicleSizeCategoryOverride:
-      bag.vehicleSizeCategoryOverride === "LIGHT" ||
-      bag.vehicleSizeCategoryOverride === "STANDARD" ||
-      bag.vehicleSizeCategoryOverride === "HEAVY"
-        ? bag.vehicleSizeCategoryOverride
+      overrides.vehicleSizeCategoryOverride === "LIGHT" ||
+      overrides.vehicleSizeCategoryOverride === "STANDARD" ||
+      overrides.vehicleSizeCategoryOverride === "HEAVY"
+        ? overrides.vehicleSizeCategoryOverride
         : base.vehicleSizeCategoryOverride,
     ...Object.fromEntries(
       vehicleNumberKeys.map((key) => [
         key,
         preferNumber(
-          bag[key],
+          overrides[key],
           numberOrNull(base[key as keyof EmbeddedUniqueVehicle])
         ),
       ])
@@ -950,33 +963,37 @@ function vehicleFromUnique(
   );
 }
 
-function botNumbersFromCustom(bag: Bag): Record<string, number | null> {
+function botNumbersFromCustom(
+  overrides: SourceOverrideFields
+): Record<string, number | null> {
   return pickNumbers(
     {
-      confCostOverride: bag.confCost,
-      maxHpOverride: bag.maxHp,
-      maxCargoWeightKgOverride: bag.maxCargoWeightKg,
-      maxInstalledItemsOverride: bag.maxInstalledItems,
-      speedOverride: bag.speed,
-      maxCarryWeightOverride: bag.maxCarryWeight,
-      heightMetresOverride: bag.heightMetres,
-      weightOverride: bag.weight,
-      processingPowerOverride: bag.processingPower,
-      processingPowerMaxPotentialOverride: bag.processingPowerMaxPotential,
-      physicalPowerOverride: bag.physicalPower,
-      physicalPowerMaxPotentialOverride: bag.physicalPowerMaxPotential,
-      finesseCapacityOverride: bag.finesseCapacity,
-      finesseCapacityMaxPotentialOverride: bag.finesseCapacityMaxPotential,
-      gridProtectionOverride: bag.gridProtection,
-      gridProtectionMaxPotentialOverride: bag.gridProtectionMaxPotential,
-      batteryCapacityOverride: bag.batteryCapacity,
-      batteryMaxPotentialOverride: bag.batteryMaxPotential,
-      attackMeleeOverride: bag.attackMelee,
-      attackRangeOverride: bag.attackRange,
-      defenceMeleeOverride: bag.defenceMelee,
-      defenceRangeOverride: bag.defenceRange,
-      defenceGridOverride: bag.defenceGrid,
-      numberOfReactionsOverride: bag.numberOfReactions,
+      confCostOverride: overrides.confCost,
+      maxHpOverride: overrides.maxHp,
+      maxCargoWeightKgOverride: overrides.maxCargoWeightKg,
+      maxInstalledItemsOverride: overrides.maxInstalledItems,
+      speedOverride: overrides.speed,
+      maxCarryWeightOverride: overrides.maxCarryWeight,
+      heightMetresOverride: overrides.heightMetres,
+      weightOverride: overrides.weight,
+      processingPowerOverride: overrides.processingPower,
+      processingPowerMaxPotentialOverride:
+        overrides.processingPowerMaxPotential,
+      physicalPowerOverride: overrides.physicalPower,
+      physicalPowerMaxPotentialOverride: overrides.physicalPowerMaxPotential,
+      finesseCapacityOverride: overrides.finesseCapacity,
+      finesseCapacityMaxPotentialOverride:
+        overrides.finesseCapacityMaxPotential,
+      gridProtectionOverride: overrides.gridProtection,
+      gridProtectionMaxPotentialOverride: overrides.gridProtectionMaxPotential,
+      batteryCapacityOverride: overrides.batteryCapacity,
+      batteryMaxPotentialOverride: overrides.batteryMaxPotential,
+      attackMeleeOverride: overrides.attackMelee,
+      attackRangeOverride: overrides.attackRange,
+      defenceMeleeOverride: overrides.defenceMelee,
+      defenceRangeOverride: overrides.defenceRange,
+      defenceGridOverride: overrides.defenceGrid,
+      numberOfReactionsOverride: overrides.numberOfReactions,
     },
     botNumberKeys
   );
@@ -986,19 +1003,19 @@ function botFromCustom(
   custom: SourceCustomBot,
   localId: string
 ): EmbeddedUniqueBot {
-  const bag = custom as Bag;
+  const overrides = custom as SourceOverrideFields;
   return {
     localId,
     sourceType: "STANDALONE",
     botId: null,
     nameOverride: custom.name,
     imageKeyOverride: text(custom.imageKey),
-    descriptionOverride: text(bag.description),
-    usageOverride: text(bag.usage),
-    notesOverride: text(bag.notes),
-    actionsOverride: bag.actions ?? null,
-    additionalActionsOverride: bag.additionalActions ?? null,
-    ...botNumbersFromCustom(bag),
+    descriptionOverride: text(overrides.description),
+    usageOverride: text(overrides.usage),
+    notesOverride: text(overrides.notes),
+    actionsOverride: overrides.actions ?? null,
+    additionalActionsOverride: overrides.additionalActions ?? null,
+    ...botNumbersFromCustom(overrides),
   };
 }
 
@@ -1006,26 +1023,29 @@ function overlayBot(
   base: EmbeddedUniqueBot,
   unique: SourceUniqueBot
 ): EmbeddedUniqueBot {
-  const bag = unique as Bag;
+  const overrides = unique as SourceOverrideFields;
   return {
     ...base,
     localId: unique.id,
-    nameOverride: preferText(bag.nameOverride, base.nameOverride),
-    imageKeyOverride: preferText(bag.imageKeyOverride, base.imageKeyOverride),
+    nameOverride: preferText(overrides.nameOverride, base.nameOverride),
+    imageKeyOverride: preferText(
+      overrides.imageKeyOverride,
+      base.imageKeyOverride
+    ),
     descriptionOverride: preferText(
-      bag.descriptionOverride,
+      overrides.descriptionOverride,
       base.descriptionOverride
     ),
-    usageOverride: preferText(bag.usageOverride, base.usageOverride),
-    notesOverride: preferText(bag.notesOverride, base.notesOverride),
-    actionsOverride: bag.actionsOverride ?? base.actionsOverride,
+    usageOverride: preferText(overrides.usageOverride, base.usageOverride),
+    notesOverride: preferText(overrides.notesOverride, base.notesOverride),
+    actionsOverride: overrides.actionsOverride ?? base.actionsOverride,
     additionalActionsOverride:
-      bag.additionalActionsOverride ?? base.additionalActionsOverride,
+      overrides.additionalActionsOverride ?? base.additionalActionsOverride,
     ...Object.fromEntries(
       botNumberKeys.map((key) => [
         key,
         preferNumber(
-          bag[key],
+          overrides[key],
           numberOrNull(base[key as keyof EmbeddedUniqueBot])
         ),
       ])
@@ -1074,19 +1094,77 @@ function requireRecord<T extends { id: string }>(
   return row;
 }
 
-function favouriteSource(
-  sourceType: "GLOBAL_ITEM" | "UNIQUE_ITEM" | "CUSTOM_ITEM" | null | undefined,
+export function portFavouriteWeaponSource(
+  sourceType: string | null | undefined,
   itemId: string | null | undefined
 ): "GLOBAL_ITEM" | "UNIQUE_ITEM" | "CUSTOM_ITEM" | null {
   if (itemId == null) return null;
-  if (
-    sourceType === "UNIQUE_ITEM" ||
-    sourceType === "CUSTOM_ITEM" ||
-    sourceType === "GLOBAL_ITEM"
-  ) {
-    return sourceType;
+  if (sourceType === "CUSTOM_ITEM") return "CUSTOM_ITEM";
+  if (sourceType === "UNIQUE_ITEM" || sourceType === "STANDALONE") {
+    return "UNIQUE_ITEM";
   }
   return "GLOBAL_ITEM";
+}
+
+type PortHoldingRef = { sourceType: string; recordId: string };
+type PortFavouriteRef = {
+  favouriteWeaponSourceType?: string | null;
+  favouriteWeaponItemId?: string | null;
+};
+
+export function collectPortHoldingIds(input: {
+  items: PortHoldingRef[];
+  vehicles: PortHoldingRef[];
+  bots: PortHoldingRef[];
+  favourites: PortFavouriteRef[];
+}) {
+  const uniqueItemIds = new Set<string>();
+  const customItemIds = new Set<string>();
+  const uniqueVehicleIds = new Set<string>();
+  const customVehicleIds = new Set<string>();
+  const uniqueBotIds = new Set<string>();
+  const customBotIds = new Set<string>();
+
+  for (const row of input.items) {
+    if (row.sourceType === "CUSTOM_ITEM") customItemIds.add(row.recordId);
+    if (row.sourceType === "UNIQUE_ITEM" || row.sourceType === "STANDALONE") {
+      uniqueItemIds.add(row.recordId);
+    }
+  }
+  for (const row of input.vehicles) {
+    if (row.sourceType === "CUSTOM_VEHICLE") customVehicleIds.add(row.recordId);
+    if (
+      row.sourceType === "UNIQUE_VEHICLE" ||
+      row.sourceType === "STANDALONE"
+    ) {
+      uniqueVehicleIds.add(row.recordId);
+    }
+  }
+  for (const row of input.bots) {
+    if (row.sourceType === "CUSTOM") customBotIds.add(row.recordId);
+    if (row.sourceType === "UNIQUE") uniqueBotIds.add(row.recordId);
+  }
+  for (const path of input.favourites) {
+    const sourceType = portFavouriteWeaponSource(
+      path.favouriteWeaponSourceType,
+      path.favouriteWeaponItemId
+    );
+    if (sourceType === "CUSTOM_ITEM" && path.favouriteWeaponItemId) {
+      customItemIds.add(path.favouriteWeaponItemId);
+    }
+    if (sourceType === "UNIQUE_ITEM" && path.favouriteWeaponItemId) {
+      uniqueItemIds.add(path.favouriteWeaponItemId);
+    }
+  }
+
+  return {
+    uniqueItemIds,
+    customItemIds,
+    uniqueVehicleIds,
+    customVehicleIds,
+    uniqueBotIds,
+    customBotIds,
+  };
 }
 
 function embedRecords(source: CharacterPortSource) {
@@ -1096,45 +1174,28 @@ function embedRecords(source: CharacterPortSource) {
   const customVehicles = source.customVehicles ?? [];
   const uniqueBots = source.uniqueBots ?? [];
   const customBots = source.customBots ?? [];
-  const itemIds = new Set<string>();
-  const customItemIds = new Set<string>();
-  const vehicleIds = new Set<string>();
-  const customVehicleIds = new Set<string>();
-  const botIds = new Set<string>();
-  const customBotIds = new Set<string>();
-
-  for (const row of source.inventory ?? []) {
-    if (row.sourceType === "CUSTOM_ITEM") customItemIds.add(row.itemId);
-    if (row.sourceType === "UNIQUE_ITEM" || row.sourceType === "STANDALONE") {
-      itemIds.add(row.itemId);
-    }
-  }
-  for (const row of source.vehicles ?? []) {
-    if (row.sourceType === "CUSTOM_VEHICLE")
-      customVehicleIds.add(row.vehicleId);
-    if (
-      row.sourceType === "UNIQUE_VEHICLE" ||
-      row.sourceType === "STANDALONE"
-    ) {
-      vehicleIds.add(row.vehicleId);
-    }
-  }
-  for (const row of source.bots ?? []) {
-    if (row.sourceType === "CUSTOM") customBotIds.add(row.botId);
-    if (row.sourceType === "UNIQUE") botIds.add(row.botId);
-  }
-  for (const path of source.paths ?? []) {
-    const sourceType = favouriteSource(
-      path.favouriteWeaponSourceType,
-      path.favouriteWeaponItemId
-    );
-    if (sourceType === "CUSTOM_ITEM" && path.favouriteWeaponItemId) {
-      customItemIds.add(path.favouriteWeaponItemId);
-    }
-    if (sourceType === "UNIQUE_ITEM" && path.favouriteWeaponItemId) {
-      itemIds.add(path.favouriteWeaponItemId);
-    }
-  }
+  const {
+    uniqueItemIds: itemIds,
+    customItemIds,
+    uniqueVehicleIds: vehicleIds,
+    customVehicleIds,
+    uniqueBotIds: botIds,
+    customBotIds,
+  } = collectPortHoldingIds({
+    items: (source.inventory ?? []).map((row) => ({
+      sourceType: row.sourceType,
+      recordId: row.itemId,
+    })),
+    vehicles: (source.vehicles ?? []).map((row) => ({
+      sourceType: row.sourceType,
+      recordId: row.vehicleId,
+    })),
+    bots: (source.bots ?? []).map((row) => ({
+      sourceType: row.sourceType,
+      recordId: row.botId,
+    })),
+    favourites: source.paths ?? [],
+  });
   const items: EmbeddedUniqueItem[] = [];
   for (const id of customItemIds) {
     items.push(
@@ -1333,6 +1394,13 @@ function storedKey(
   return key;
 }
 
+async function discardStoredImages(
+  gateway: CharacterPortGateway,
+  keys: string[]
+): Promise<void> {
+  await Promise.allSettled(keys.map((key) => gateway.deleteImage(key)));
+}
+
 async function writePortImages(
   file: CharacterPortFile,
   gateway: CharacterPortGateway
@@ -1350,17 +1418,18 @@ async function writePortImages(
   for (const bot of file.uniqueBots) {
     jobs.push({ ref: bot.imageKeyOverride, kind: "unique_bots" });
   }
-  for (const job of jobs) {
-    if (!job.ref?.startsWith("port-image:")) continue;
-    if (written.has(job.ref)) continue;
-    const image = file.images.find((entry) => entry.id === job.ref);
-    if (!image)
-      throw new CharacterPortError("Could not store a character image");
-    const bytes = Uint8Array.from(Buffer.from(image.data, "base64"));
-    if (bytes.byteLength === 0) {
-      throw new CharacterPortError("Could not store a character image");
-    }
-    try {
+  try {
+    for (const job of jobs) {
+      if (!job.ref?.startsWith("port-image:")) continue;
+      if (written.has(job.ref)) continue;
+      const image = file.images.find((entry) => entry.id === job.ref);
+      if (!image) {
+        throw new CharacterPortError("Could not store a character image");
+      }
+      const bytes = Uint8Array.from(Buffer.from(image.data, "base64"));
+      if (bytes.byteLength === 0) {
+        throw new CharacterPortError("Could not store a character image");
+      }
       const key = await gateway.writeImage({
         kind: job.kind,
         mediaType: image.mediaType,
@@ -1368,10 +1437,11 @@ async function writePortImages(
       });
       if (!key) throw new Error("empty image key");
       written.set(job.ref, key);
-    } catch (error) {
-      if (error instanceof CharacterPortError) throw error;
-      throw new CharacterPortError("Could not store a character image");
     }
+  } catch (error) {
+    await discardStoredImages(gateway, [...written.values()]);
+    if (error instanceof CharacterPortError) throw error;
+    throw new CharacterPortError("Could not store a character image");
   }
   return written;
 }
@@ -1461,7 +1531,7 @@ export async function exportCharacterPort(
       ? source.activeVehicleCharacterId
       : null;
   const paths = (source.paths ?? []).map((path) => {
-    const sourceType = favouriteSource(
+    const sourceType = portFavouriteWeaponSource(
       path.favouriteWeaponSourceType,
       path.favouriteWeaponItemId
     );
@@ -1562,6 +1632,16 @@ export async function exportCharacterPort(
   return parsed.data;
 }
 
+function invalidCharacterPortFile(error: z.ZodError): CharacterPortError {
+  const details = error.issues
+    .map((issue) => {
+      const path = issue.path.map(String).join(".");
+      return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
+    })
+    .join(". ");
+  return new CharacterPortError(`Character port file is not valid. ${details}`);
+}
+
 export async function importCharacterPort(
   file: unknown,
   ownerUserId: string,
@@ -1569,7 +1649,7 @@ export async function importCharacterPort(
 ): Promise<{ characterId: string }> {
   const parsed = characterPortFileSchema.safeParse(file);
   if (!parsed.success) {
-    throw new CharacterPortError("Character port file is not valid");
+    throw invalidCharacterPortFile(parsed.error);
   }
   const port = parsed.data;
   assertFileLinks(port);
@@ -1726,6 +1806,11 @@ export async function importCharacterPort(
     ),
     uniqueBots: uniqueBots.map(({ localId: _localId, ...bot }) => bot),
   };
-  await gateway.insertImportedCharacter(draft);
+  try {
+    await gateway.insertImportedCharacter(draft);
+  } catch (error) {
+    await discardStoredImages(gateway, [...imageKeys.values()]);
+    throw error;
+  }
   return { characterId: draft.characterId };
 }

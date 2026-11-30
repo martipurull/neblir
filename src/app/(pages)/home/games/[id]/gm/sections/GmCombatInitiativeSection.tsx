@@ -36,9 +36,8 @@ export function GmCombatInitiativeSection({
   );
 
   const imageEntries = useMemo(
-    () =>
-      buildInitiativeImageEntries(initiativeOrder, characterById, enemyById),
-    [initiativeOrder, characterById, enemyById]
+    () => buildInitiativeImageEntries(initiativeOrder),
+    [initiativeOrder]
   );
 
   const imageUrls = useImageUrls(imageEntries);

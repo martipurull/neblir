@@ -20,6 +20,19 @@ export async function characterIsInGame(
   return !!gc;
 }
 
+/** Both characters are in the game. A record with no game matches neither character. */
+export async function bothCharactersAreInGame(
+  gameId: string | null,
+  fromCharacterId: string,
+  toCharacterId: string
+): Promise<[boolean, boolean]> {
+  if (gameId == null) return [false, false];
+  return Promise.all([
+    characterIsInGame(gameId, fromCharacterId),
+    characterIsInGame(gameId, toCharacterId),
+  ]);
+}
+
 /** Whether a linked character is visible to non-owner players (`isPublic !== false`). */
 export async function getGameCharacterLinkIsPublic(
   gameId: string,

@@ -10,6 +10,7 @@ import {
 } from "@/app/components/shared/ResourceBrowseGrid";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import type { OfficialBot } from "@/app/lib/types/bot";
+import { richTextSearchText } from "@/app/lib/tiptap/richTextPlainTextPreview";
 import { getCatalogueBots } from "@/lib/api/bots";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -31,7 +32,11 @@ export function SuperAdminBrowseBotsClient() {
     const query = searchQuery.trim().toLowerCase();
     const list = query
       ? rows.filter((bot) => {
-          const haystack = [bot.name, bot.description, bot.usage ?? ""]
+          const haystack = [
+            bot.name,
+            richTextSearchText(bot.description),
+            richTextSearchText(bot.usage),
+          ]
             .join(" ")
             .toLowerCase();
           return haystack.includes(query);
@@ -90,7 +95,7 @@ export function SuperAdminBrowseBotsClient() {
                 href={`/home/super-admin/bots/${bot.id}/edit`}
                 title={bot.name}
                 meta={`${bot.accessType === "GAME_MASTER" ? "GM" : "Player"} · ${bot.maxHp} HP · ${bot.confCost} CONF`}
-                body={bot.description}
+                richBody={bot.description}
                 {...(bot.imageKey
                   ? {
                       imageUrl: imageUrls[bot.id] ?? undefined,

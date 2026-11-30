@@ -154,6 +154,11 @@ GitHub Actions and Vercel run on **Linux**; local dev is usually **macOS**. Tool
 - Do not add an **absence test**: an assertion that a symbol, file, string, or branch is missing from the source. Test caller-visible behavior. A 404, a rejected payload, or an omitted field on a returned value is behavior.
 - Do not add a **vacuous test**: a test that passes for every implementation of the subject, because it has no assertion, asserts a literal against itself, or asserts a value the test just configured on a mock. A mirror test that copies a formula and can fail when only one side changes is fine.
 
+## 16) One copy of a shared decision
+
+- When the same source-type walk, null check, or fetch sequence shows up in two places, move it into one function and call that function from both.
+- Name a value for what it holds. An override map is `SourceOverrideFields`, not a generic bag.
+
 ## Agent skills
 
 ### Issue tracker
@@ -170,7 +175,7 @@ Single-context: root `CONTEXT.md` and `docs/adr/`. See `docs/agents/domain.md`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 

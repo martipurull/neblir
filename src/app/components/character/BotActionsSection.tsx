@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/app/components/shared/Button";
+import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import { botRollBlockedMessage } from "@/app/lib/botAttributeRoll";
 import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { BOT_UPGRADE_LABELS } from "@/app/lib/botTracks";
@@ -69,9 +70,10 @@ function ActionList({
                 </div>
               )}
               {action.notes ? (
-                <p className="mt-1 px-1 text-xs text-white/55">
-                  {action.notes}
-                </p>
+                <StoredRichTextHtml
+                  content={action.notes}
+                  className="mt-1 px-1 text-xs text-white/55"
+                />
               ) : null}
             </li>
           ))}

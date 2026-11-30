@@ -191,16 +191,26 @@ function officialSource(): CharacterPortSource {
 
 function createGateway(
   source: CharacterPortSource,
-  options?: { missing?: string[]; failWrite?: boolean }
+  options?: {
+    missing?: string[];
+    failWrite?: boolean;
+    failWriteAfter?: number;
+    failInsert?: boolean;
+  }
 ) {
   const inserts: ImportedCharacter[] = [];
   const imageWrites: { kind: string; bytes: Uint8Array }[] = [];
+  const deletedImages: string[] = [];
   const stored = new Map<string, { mediaType: string; bytes: Uint8Array }>([
     ["characters-ada.png", { mediaType: "image/png", bytes: PORTRAIT }],
     ["custom_items-pack.png", { mediaType: "image/png", bytes: PACK_IMAGE }],
     ["custom_items-rifle.png", { mediaType: "image/png", bytes: PORTRAIT }],
     ["unique_vehicles-hull.png", { mediaType: "image/png", bytes: HULL_IMAGE }],
     ["unique_bots-face.png", { mediaType: "image/png", bytes: BOT_IMAGE }],
+    [
+      "unique_items-bracelet.png",
+      { mediaType: "image/png", bytes: PACK_IMAGE },
+    ],
   ]);
   const missing = new Set(options?.missing ?? []);
   const gateway: CharacterPortGateway = {
@@ -219,14 +229,24 @@ function createGateway(
     readImage: async (key) => stored.get(key) ?? null,
     writeImage: async (input) => {
       if (options?.failWrite) throw new Error("upload failed");
+      if (
+        options?.failWriteAfter != null &&
+        imageWrites.length >= options.failWriteAfter
+      ) {
+        throw new Error("upload failed");
+      }
       imageWrites.push({ kind: input.kind, bytes: input.bytes });
       return `${input.kind}-ported-${imageWrites.length}.png`;
     },
+    deleteImage: async (key) => {
+      deletedImages.push(key);
+    },
     insertImportedCharacter: async (draft) => {
+      if (options?.failInsert) throw new Error("insert failed");
       inserts.push(structuredClone(draft));
     },
   };
-  return { gateway, inserts, imageWrites };
+  return { gateway, inserts, imageWrites, deletedImages };
 }
 
 describe("character port", () => {
@@ -617,14 +637,62 @@ describe("character port", () => {
   });
 
   it("writes no character when an image cannot be stored", async () => {
-    const { gateway, inserts } = createGateway(officialSource(), {
-      failWrite: true,
+    const { gateway, inserts, deletedImages } = createGateway(
+      officialSource(),
+      {
+        failWrite: true,
+      }
+    );
+    const file = await exportCharacterPort("char-1", gateway);
+    await expect(importCharacterPort(file, "super-1", gateway)).rejects.toThrow(
+      /Could not store a character image/
+    );
+    expect(inserts).toHaveLength(0);
+    expect(deletedImages).toEqual([]);
+  });
+
+  it("removes images already stored when a later image cannot be stored", async () => {
+    const source = officialSource();
+    source.uniqueItems = [
+      {
+        id: "unique-bracelet",
+        sourceType: "STANDALONE",
+        nameOverride: "Bracelet",
+        imageKeyOverride: "unique_items-bracelet.png",
+      },
+    ];
+    source.inventory = [
+      ...(source.inventory ?? []),
+      {
+        id: "hold-bracelet",
+        sourceType: "STANDALONE",
+        itemId: "unique-bracelet",
+      },
+    ];
+    const { gateway, inserts, deletedImages } = createGateway(source, {
+      failWriteAfter: 1,
     });
     const file = await exportCharacterPort("char-1", gateway);
     await expect(importCharacterPort(file, "super-1", gateway)).rejects.toThrow(
       /Could not store a character image/
     );
     expect(inserts).toHaveLength(0);
+    expect(deletedImages).toEqual(["characters-ported-1.png"]);
+  });
+
+  it("removes stored images when the character cannot be saved", async () => {
+    const { gateway, inserts, deletedImages } = createGateway(
+      officialSource(),
+      {
+        failInsert: true,
+      }
+    );
+    const file = await exportCharacterPort("char-1", gateway);
+    await expect(importCharacterPort(file, "super-1", gateway)).rejects.toThrow(
+      /insert failed/
+    );
+    expect(inserts).toHaveLength(0);
+    expect(deletedImages).toEqual(["characters-ported-1.png"]);
   });
 
   it("creates another character on a second import and leaves the first unchanged", async () => {
@@ -643,7 +711,7 @@ describe("character port", () => {
     const { gateway, inserts } = createGateway(officialSource());
     await expect(
       importCharacterPort({ kind: "nope" }, "super-1", gateway)
-    ).rejects.toThrow(/not valid/);
+    ).rejects.toThrow(/Character port file is not valid\. kind:/);
     expect(inserts).toHaveLength(0);
   });
 });

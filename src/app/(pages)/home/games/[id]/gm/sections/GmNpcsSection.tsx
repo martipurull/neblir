@@ -14,10 +14,8 @@ import {
 } from "@/app/lib/npcList";
 import { isPrivateGameCharacterLink } from "@/app/lib/roll-privacy";
 import type { GameDetail } from "@/app/lib/types/game";
-import {
-  GM_NPCS_SECTION_OPEN_KEY,
-  useNpcListOpenState,
-} from "@/hooks/use-npc-list-open-state";
+import { useGmCollapsibleSection } from "@/hooks/use-gm-collapsible-section";
+import { useGmPageOpenState } from "@/hooks/use-gm-page-open-state";
 import { useQueuedGmCombatantInitiative } from "@/hooks/use-queued-gm-combatant-initiative";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import { useCallback, useMemo, useState } from "react";
@@ -54,9 +52,12 @@ export function GmNpcsSection({
   const [visibilityBusyId, setVisibilityBusyId] = useState<string | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<NpcListVisibility>("all");
-  const { openByKey, setSectionOpen } = useNpcListOpenState(game.id);
-  const sectionOpen = openByKey[GM_NPCS_SECTION_OPEN_KEY] ?? true;
-  const sectionPanelId = `gm-npcs-section-${game.id}`;
+  const { openByKey, setOpen } = useGmPageOpenState(game.id);
+  const {
+    open: sectionOpen,
+    panelId: sectionPanelId,
+    toggle: toggleSection,
+  } = useGmCollapsibleSection(game.id, "npcs");
   const {
     isPending,
     enqueueRoll,
@@ -178,9 +179,7 @@ export function GmNpcsSection({
             title="NPCs"
             open={sectionOpen}
             panelId={sectionPanelId}
-            onToggle={() =>
-              setSectionOpen(GM_NPCS_SECTION_OPEN_KEY, !sectionOpen)
-            }
+            onToggle={toggleSection}
           />
           {sectionOpen ? (
             <p className="mt-1 text-sm text-black/70">
@@ -259,7 +258,7 @@ export function GmNpcsSection({
                         renamingHeading !== null || busyCharacterId !== null
                       }
                       onToggleOpen={() =>
-                        setSectionOpen(section.storageKey, !section.open)
+                        setOpen(section.storageKey, !section.open)
                       }
                       onRename={
                         section.heading === UNGROUPED_NPC_HEADING ||

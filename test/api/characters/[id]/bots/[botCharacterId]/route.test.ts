@@ -245,6 +245,25 @@ describe("/api/characters/[id]/bots/[botCharacterId] handlers", () => {
       notes: "Scratched chassis.",
     });
 
+    const htmlNotes = "<p>Scratched chassis.</p>";
+    const rich = await invokeRoute(
+      PATCH,
+      makeAuthedRequest({ action: "setNotes", notes: htmlNotes }, "user-1"),
+      params()
+    );
+    await expect(rich.json()).resolves.toMatchObject({
+      notes: htmlNotes,
+    });
+
+    const blank = await invokeRoute(
+      PATCH,
+      makeAuthedRequest({ action: "setNotes", notes: "" }, "user-1"),
+      params()
+    );
+    await expect(blank.json()).resolves.toMatchObject({
+      notes: null,
+    });
+
     const bonus = await invokeRoute(
       PATCH,
       makeAuthedRequest({ action: "setMaxHpBonus", maxHpBonus: 4 }, "user-1"),

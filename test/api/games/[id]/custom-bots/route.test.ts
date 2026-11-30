@@ -134,6 +134,49 @@ describe("/api/games/[id]/custom-bots handlers", () => {
     });
   });
 
+  it("POST returns saved custom bot prose HTML unchanged", async () => {
+    getGameMock.mockResolvedValue({ id: "g-1", gameMaster: "gm-1" });
+    const description = "<p>Carries crates.</p>";
+    const usage = "<p>Follow the holder.</p>";
+    const notes = "<p>Oil the joints.</p>";
+    const actionDescription = "<p>Lift.</p>";
+    const actionNotes = "<p>Watch the load.</p>";
+    const { POST } = await import("@/app/api/games/[id]/custom-bots/route");
+
+    const response = await invokeRoute(
+      POST,
+      makeAuthedRequest(
+        {
+          name: "Porter",
+          maxHp: 9,
+          description,
+          usage,
+          notes,
+          actions: [
+            {
+              name: "Lift",
+              description: actionDescription,
+              notes: actionNotes,
+              numberOfDice: 1,
+              attribute: null,
+              damage: null,
+            },
+          ],
+        },
+        "gm-1"
+      ),
+      makeParams({ id: "g-1" })
+    );
+
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body.description).toBe(description);
+    expect(body.usage).toBe(usage);
+    expect(body.notes).toBe(notes);
+    expect(body.actions[0].description).toBe(actionDescription);
+    expect(body.actions[0].notes).toBe(actionNotes);
+  });
+
   it("POST stores the members-may-modify flag when the GM turns it on", async () => {
     getGameMock.mockResolvedValue({ id: "g-1", gameMaster: "gm-1" });
     const { POST } = await import("@/app/api/games/[id]/custom-bots/route");

@@ -1,10 +1,10 @@
 "use client";
 
 import { GameFormModal } from "@/app/components/games/shared/GameFormModal";
+import { GameModalRichTextField } from "@/app/components/games/shared/GameModalRichTextField";
 import { TextField } from "@/app/components/shared/TextField";
 import { FieldLabel } from "@/app/components/shared/FieldLabel";
 import { RadioGroup } from "@/app/components/shared/RadioGroup";
-import { TextArea } from "@/app/components/shared/TextArea";
 import { Button } from "@/app/components/shared/Button";
 import { FilePicker } from "@/app/components/shared/FilePicker";
 import { RichTextToolbar } from "@/app/components/shared/RichTextToolbar";
@@ -81,6 +81,7 @@ export function CreateGameLoreEntryModal({
 }: CreateGameLoreEntryModalProps) {
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
+  const [richTextSyncKey, setRichTextSyncKey] = useState(0);
   const [tagsInput, setTagsInput] = useState("");
   const [access, setAccess] = useState<ReferenceAccess>("PLAYER");
   const [submitting, setSubmitting] = useState(false);
@@ -93,6 +94,14 @@ export function CreateGameLoreEntryModal({
     string | null
   >(null);
 
+  const isEditMode = mode === "edit" && Boolean(entry);
+  const draftKey = !isOpen
+    ? "closed"
+    : isEditMode && entry
+      ? `edit:${entry.id}`
+      : "create";
+  const [seenDraftKey, setSeenDraftKey] = useState<string | null>(null);
+
   const editor = useEditor({
     extensions: RICH_TEXT_EXTENSIONS,
     content: EMPTY_RICH_TEXT_DOC,
@@ -104,7 +113,6 @@ export function CreateGameLoreEntryModal({
       },
     },
   });
-  const isEditMode = mode === "edit" && Boolean(entry);
 
   const { data: existingAttachments = [], mutate: mutateAttachments } = useSWR<
     ReferenceEntryAttachment[]
@@ -114,25 +122,18 @@ export function CreateGameLoreEntryModal({
   );
 
   useEffect(() => {
-    if (!isOpen) return;
-    if (isEditMode && entry) {
-      setTitle(entry.title);
-      setSummary(entry.summary ?? "");
-      setTagsInput(entry.tags.join(", "));
-      setAccess(entry.access);
-      const editorContent =
-        entry.contentJson && typeof entry.contentJson === "object"
+    if (!editor || editor.isDestroyed) return;
+    const editorContent =
+      isOpen && isEditMode && entry
+        ? entry.contentJson && typeof entry.contentJson === "object"
           ? entry.contentJson
-          : (entry.contentHtml ?? EMPTY_RICH_TEXT_DOC);
-      editor?.commands.setContent(editorContent);
-      return;
-    }
-    setTitle("");
-    setSummary("");
-    setTagsInput("");
-    setAccess("PLAYER");
-    editor?.commands.setContent(EMPTY_RICH_TEXT_DOC);
-  }, [isOpen, isEditMode, entry, editor]);
+          : (entry.contentHtml ?? EMPTY_RICH_TEXT_DOC)
+        : EMPTY_RICH_TEXT_DOC;
+    editor.commands.setContent(editorContent);
+    // The body editor is a TipTap instance. Reload it when that instance
+    // appears or the open draft changes, not when the form fields change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, draftKey]);
 
   const submitDisabled = useMemo(
     () => submitting || uploadingAttachment || title.trim().length === 0,
@@ -153,6 +154,7 @@ export function CreateGameLoreEntryModal({
     setError(null);
     setTitle("");
     setSummary("");
+    setRichTextSyncKey((key) => key + 1);
     setTagsInput("");
     setAccess("PLAYER");
     editor?.commands.setContent(EMPTY_RICH_TEXT_DOC);
@@ -281,6 +283,15 @@ export function CreateGameLoreEntryModal({
     }
   };
 
+  if (seenDraftKey !== draftKey) {
+    setSeenDraftKey(draftKey);
+    setTitle(isEditMode && entry ? entry.title : "");
+    setSummary(isEditMode && entry ? (entry.summary ?? "") : "");
+    setRichTextSyncKey((key) => key + 1);
+    setTagsInput(isEditMode && entry ? entry.tags.join(", ") : "");
+    setAccess(isEditMode && entry ? entry.access : "PLAYER");
+  }
+
   return (
     <GameFormModal
       isOpen={isOpen}
@@ -312,19 +323,14 @@ export function CreateGameLoreEntryModal({
         />
       </div>
 
-      <div>
-        <FieldLabel id="game-lore-summary" label="Summary" />
-        <TextArea
-          id="game-lore-summary"
-          variant="dark"
-          value={summary}
-          onChange={(e) => setSummary(e.target.value)}
-          className="min-h-[88px]"
-          placeholder="Optional short summary"
-          disabled={submitting}
-          rows={3}
-        />
-      </div>
+      <GameModalRichTextField
+        id="game-lore-summary"
+        label="Summary"
+        value={summary}
+        onChange={setSummary}
+        disabled={submitting}
+        syncKey={richTextSyncKey}
+      />
 
       <div>
         <FieldLabel id="game-lore-tags" label="Tags" />

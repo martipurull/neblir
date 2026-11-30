@@ -15,14 +15,26 @@ import type {
   SourceUniqueVehicle,
   SourceVehicleHolding,
 } from "@/app/lib/characterPort";
-import { CharacterPortError } from "@/app/lib/characterPort";
+import {
+  CharacterPortError,
+  collectPortHoldingIds,
+  portFavouriteWeaponSource,
+} from "@/app/lib/characterPort";
 import { prisma } from "@/app/lib/prisma/client";
-import { getR2Config, getR2ConfigForKey } from "@/app/lib/r2";
+import {
+  getR2Config,
+  getR2ConfigForKey,
+  isCatalogueImageKey,
+} from "@/app/lib/r2";
 import {
   buildUploadKey,
   imageContentTypeFromFileName,
 } from "@/app/lib/r2UploadKeys";
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
 import type { Prisma } from "@prisma/client";
 
 function extensionForMediaType(mediaType: string): string {
@@ -30,18 +42,6 @@ function extensionForMediaType(mediaType: string): string {
   if (mediaType.includes("gif")) return "gif";
   if (mediaType.includes("webp")) return "webp";
   return "png";
-}
-
-function favouriteSource(
-  sourceType: string | null,
-  itemId: string | null
-): "GLOBAL_ITEM" | "UNIQUE_ITEM" | "CUSTOM_ITEM" | null {
-  if (itemId == null) return null;
-  if (sourceType === "CUSTOM_ITEM") return "CUSTOM_ITEM";
-  if (sourceType === "UNIQUE_ITEM" || sourceType === "STANDALONE") {
-    return "UNIQUE_ITEM";
-  }
-  return "GLOBAL_ITEM";
 }
 
 function sheetFrom(character: {
@@ -87,45 +87,28 @@ async function loadCharacter(
   });
   if (!character) return null;
 
-  const uniqueItemIds = new Set<string>();
-  const customItemIds = new Set<string>();
-  const uniqueVehicleIds = new Set<string>();
-  const customVehicleIds = new Set<string>();
-  const uniqueBotIds = new Set<string>();
-  const customBotIds = new Set<string>();
-
-  for (const row of character.inventory) {
-    if (row.sourceType === "CUSTOM_ITEM") customItemIds.add(row.itemId);
-    if (row.sourceType === "UNIQUE_ITEM" || row.sourceType === "STANDALONE") {
-      uniqueItemIds.add(row.itemId);
-    }
-  }
-  for (const row of character.vehicles) {
-    if (row.sourceType === "CUSTOM_VEHICLE")
-      customVehicleIds.add(row.vehicleId);
-    if (
-      row.sourceType === "UNIQUE_VEHICLE" ||
-      row.sourceType === "STANDALONE"
-    ) {
-      uniqueVehicleIds.add(row.vehicleId);
-    }
-  }
-  for (const row of character.bots) {
-    if (row.sourceType === "CUSTOM") customBotIds.add(row.botId);
-    if (row.sourceType === "UNIQUE") uniqueBotIds.add(row.botId);
-  }
-  for (const path of character.paths) {
-    const source = favouriteSource(
-      path.favouriteWeaponSourceType,
-      path.favouriteWeaponItemId
-    );
-    if (source === "CUSTOM_ITEM" && path.favouriteWeaponItemId) {
-      customItemIds.add(path.favouriteWeaponItemId);
-    }
-    if (source === "UNIQUE_ITEM" && path.favouriteWeaponItemId) {
-      uniqueItemIds.add(path.favouriteWeaponItemId);
-    }
-  }
+  const {
+    uniqueItemIds,
+    customItemIds,
+    uniqueVehicleIds,
+    customVehicleIds,
+    uniqueBotIds,
+    customBotIds,
+  } = collectPortHoldingIds({
+    items: character.inventory.map((row) => ({
+      sourceType: row.sourceType,
+      recordId: row.itemId,
+    })),
+    vehicles: character.vehicles.map((row) => ({
+      sourceType: row.sourceType,
+      recordId: row.vehicleId,
+    })),
+    bots: character.bots.map((row) => ({
+      sourceType: row.sourceType,
+      recordId: row.botId,
+    })),
+    favourites: character.paths,
+  });
 
   const [uniqueItems, uniqueVehicles, uniqueBots] = await Promise.all([
     uniqueItemIds.size === 0
@@ -182,7 +165,7 @@ async function loadCharacter(
     paths: character.paths.map((path) => ({
       pathId: path.pathId,
       rank: path.rank,
-      favouriteWeaponSourceType: favouriteSource(
+      favouriteWeaponSourceType: portFavouriteWeaponSource(
         path.favouriteWeaponSourceType,
         path.favouriteWeaponItemId
       ),
@@ -363,6 +346,20 @@ async function writeImage(input: {
     })
   );
   return key;
+}
+
+async function deleteImage(key: string): Promise<void> {
+  if (isCatalogueImageKey(key)) return;
+  const config = getR2Config();
+  if (!config) {
+    throw new CharacterPortError("Image storage is not configured");
+  }
+  await config.s3Client.send(
+    new DeleteObjectCommand({
+      Bucket: config.bucketName,
+      Key: key,
+    })
+  );
 }
 
 function uniqueItemData(
@@ -638,6 +635,7 @@ export function prismaCharacterPortGateway(): CharacterPortGateway {
     missingOfficialIds,
     readImage,
     writeImage,
+    deleteImage,
     insertImportedCharacter,
   };
 }

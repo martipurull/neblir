@@ -14,7 +14,8 @@ import { ImageLoadingSkeleton } from "@/app/components/shared/ImageLoadingSkelet
 import { ModalShell } from "@/app/components/shared/ModalShell";
 import { NumberField } from "@/app/components/shared/NumberField";
 import { SignedRemoteImage } from "@/app/components/shared/SignedRemoteImage";
-import { TextArea } from "@/app/components/shared/TextArea";
+import { RichTextField } from "@/app/components/shared/RichTextField";
+import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import { TextField } from "@/app/components/shared/TextField";
 import { BotActionsSection } from "@/app/components/character/BotActionsSection";
 import { BotAttributeRollModal } from "@/app/components/character/BotAttributeRollModal";
@@ -37,7 +38,7 @@ import {
   updateCharacterBotHolding,
 } from "@/lib/api/bots";
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { KeyedMutator } from "swr";
 import type { CharacterDetail, ItemCharacter } from "@/app/lib/types/character";
 
@@ -80,6 +81,7 @@ function BotDetailModalBody({
 }: BotDetailModalProps & { holding: BotHolding }) {
   const [nickname, setNickname] = useState(holding.customName ?? "");
   const [notes, setNotes] = useState(holding.notes ?? "");
+  const notesRef = useRef(holding.notes ?? "");
   const [bonus, setBonus] = useState(String(holding.maxHpBonus));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -148,7 +150,8 @@ function BotDetailModalBody({
   };
 
   const saveNotes = () => {
-    const next = notes.trim();
+    if (locked) return;
+    const next = notesRef.current.trim();
     const current = holding.notes ?? "";
     if (next === current) return;
     void save(
@@ -353,31 +356,43 @@ function BotDetailModalBody({
                 onBlur={saveBonus}
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className="space-y-2 sm:col-span-2">
               <FieldLabel
                 id={`bot-notes-${holding.id}`}
                 label="Holding notes"
               />
-              <TextArea
+              <RichTextField
                 id={`bot-notes-${holding.id}`}
                 variant="dark"
-                rows={3}
                 value={notes}
                 disabled={locked}
-                onChange={(event) => setNotes(event.target.value)}
-                onBlur={saveNotes}
+                minHeightClass="min-h-24"
+                onChange={(html) => {
+                  notesRef.current = html;
+                  setNotes(html);
+                }}
+                onBlur={() => {}}
               />
+              <Button
+                type="button"
+                variant="modalPaleOutline"
+                fullWidth={false}
+                disabled={locked}
+                onClick={saveNotes}
+              >
+                Save notes
+              </Button>
             </div>
           </div>
 
           {holding.bot?.description ? (
-            <PlainBlock label="Description" text={holding.bot.description} />
+            <RichBlock label="Description" text={holding.bot.description} />
           ) : null}
           {holding.bot?.usage ? (
-            <PlainBlock label="Usage" text={holding.bot.usage} />
+            <RichBlock label="Usage" text={holding.bot.usage} />
           ) : null}
           {holding.bot?.notes ? (
-            <PlainBlock label="Template notes" text={holding.bot.notes} />
+            <RichBlock label="Template notes" text={holding.bot.notes} />
           ) : null}
 
           <BotPlacementSection
@@ -559,13 +574,13 @@ function BotDetailModalBody({
   }
 }
 
-function PlainBlock({ label, text }: { label: string; text: string }) {
+function RichBlock({ label, text }: { label: string; text: string }) {
   return (
     <div>
       <div className="text-[11px] uppercase tracking-wider text-white/60">
         {label}
       </div>
-      <p className="mt-1 whitespace-pre-wrap text-white">{text}</p>
+      <StoredRichTextHtml content={text} className="mt-1 text-white" />
     </div>
   );
 }

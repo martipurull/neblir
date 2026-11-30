@@ -1,7 +1,23 @@
-export type FavouriteWeaponSourceType =
-  | "GLOBAL_ITEM"
-  | "CUSTOM_ITEM"
-  | "UNIQUE_ITEM";
+import {
+  favouriteWeaponSourceTypeSchema,
+  type FavouriteWeaponSourceType,
+} from "@/app/lib/types/path";
+
+export function isFavouriteWeaponSourceType(
+  value: string
+): value is FavouriteWeaponSourceType {
+  return favouriteWeaponSourceTypeSchema.safeParse(value).success;
+}
+
+/** Legacy favourites stored an Official item id and left the source null. */
+export function officialFavouriteWeaponSourceMatch() {
+  return {
+    OR: [
+      { favouriteWeaponSourceType: "GLOBAL_ITEM" as const },
+      { favouriteWeaponSourceType: null },
+    ],
+  };
+}
 
 const NOT_A_WEAPON = "Selected catalogue item is not a weapon";
 const UNIQUE_OWNED_BY_SOMEONE_ELSE =

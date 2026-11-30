@@ -1,6 +1,6 @@
 "use client";
 
-import { refundOneReaction } from "@/app/lib/reactions";
+import { capReactionsRemaining, refundOneReaction } from "@/app/lib/reactions";
 import type { CharacterDetail } from "@/app/lib/types/character";
 import { updateCharacterCombatInfo } from "@/lib/api/character";
 import { useCallback, useLayoutEffect, useRef } from "react";
@@ -30,7 +30,10 @@ export function useReactionTracking(
       if (!cur?.combatInformation || !cur.id) return;
       const capped = Math.max(
         0,
-        Math.min(nextRemaining, cur.combatInformation.reactionsPerRound)
+        capReactionsRemaining(
+          nextRemaining,
+          cur.combatInformation.reactionsPerRound
+        )
       );
       const nextCharacter: CharacterDetail = {
         ...cur,

@@ -3,6 +3,7 @@ import {
   type OfficialCatalogueUsageBreakdown,
   type OfficialCatalogueUsageDomain,
 } from "@/app/lib/officialCatalogueUsage";
+import { officialFavouriteWeaponSourceMatch } from "@/app/lib/soldierFavouriteWeapon";
 import { prisma } from "./client";
 
 export async function getOfficialCatalogueUsage(
@@ -24,10 +25,7 @@ export async function getOfficialCatalogueUsage(
         prisma.pathCharacter.count({
           where: {
             favouriteWeaponItemId: id,
-            OR: [
-              { favouriteWeaponSourceType: "GLOBAL_ITEM" },
-              { favouriteWeaponSourceType: null },
-            ],
+            ...officialFavouriteWeaponSourceMatch(),
           },
         }),
       ]);

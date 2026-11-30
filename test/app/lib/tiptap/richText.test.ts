@@ -8,7 +8,10 @@ import {
   sanitizeRichTextJsonDoc,
   storedRichTextJsonToHtml,
 } from "@/app/lib/tiptap/richTextJsonDoc";
-import { richTextToPlainTextPreview } from "@/app/lib/tiptap/richTextPlainTextPreview";
+import {
+  richTextSearchText,
+  richTextToPlainTextPreview,
+} from "@/app/lib/tiptap/richTextPlainTextPreview";
 
 describe("storedRichTextToDisplayHtml", () => {
   it("returns empty for blank input", () => {
@@ -125,6 +128,18 @@ describe("richTextToPlainTextPreview", () => {
         "&lt;p&gt;The medkit is a basic element.&lt;/p&gt;"
       )
     ).toBe("The medkit is a basic element.");
+  });
+});
+
+describe("richTextSearchText", () => {
+  it("returns an empty string when stored prose is blank", () => {
+    expect(richTextSearchText(null)).toBe("");
+    expect(richTextSearchText("")).toBe("");
+    expect(richTextSearchText("<p></p>")).toBe("");
+  });
+
+  it("returns the plain text of stored HTML", () => {
+    expect(richTextSearchText("<p>Hauler frame</p>")).toBe("Hauler frame");
   });
 });
 

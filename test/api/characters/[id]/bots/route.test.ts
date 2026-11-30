@@ -513,6 +513,32 @@ describe("/api/characters/[id]/bots handlers", () => {
     expect(createBotCharacterMock).not.toHaveBeenCalled();
   });
 
+  it("POST refuses a unique bot that has no game", async () => {
+    getUniqueBotRowMock.mockResolvedValue({
+      id: "ub-1",
+      ownerUserId: "user-1",
+      gameId: null,
+      sourceType: "STANDALONE",
+      botId: null,
+      nameOverride: "Mule",
+      maxHpOverride: 8,
+    });
+    const { POST } = await import("@/app/api/characters/[id]/bots/route");
+
+    const response = await invokeRoute(
+      POST,
+      makeAuthedRequest({ botId: "ub-1", sourceType: "UNIQUE" }, "user-1"),
+      makeParams({ id: "char-1" })
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      message: "Character is not linked to the supplied game.",
+    });
+    expect(characterIsInGameMock).not.toHaveBeenCalled();
+    expect(createBotCharacterMock).not.toHaveBeenCalled();
+  });
+
   it("POST holds a minted unique bot again and shows its own name", async () => {
     getUniqueBotRowMock.mockResolvedValue({
       id: "ub-1",

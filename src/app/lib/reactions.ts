@@ -1,7 +1,12 @@
-/** Gives back one spent Reaction without passing the cap or dropping below zero. */
+/** Stops a Reaction count at its cap. */
+export function capReactionsRemaining(value: number, cap: number): number {
+  return Math.min(value, cap);
+}
+
+/**
+ * Gives back one spent Reaction and stops at the cap.
+ * Remaining is already at least zero, so adding one cannot fall below zero.
+ */
 export function refundOneReaction(remaining: number, cap: number): number {
-  const next = remaining + 1;
-  if (next > cap) return cap;
-  if (next < 0) return 0;
-  return next;
+  return capReactionsRemaining(remaining + 1, cap);
 }

@@ -1,10 +1,7 @@
 import { Button } from "@/app/components/shared/Button";
 import { InfoCard } from "@/app/components/shared/InfoCard";
 import type { GameDetail } from "@/app/lib/types/game";
-import {
-  GM_ENEMIES_SECTION_OPEN_KEY,
-  useNpcListOpenState,
-} from "@/hooks/use-npc-list-open-state";
+import { useGmCollapsibleSection } from "@/hooks/use-gm-collapsible-section";
 import { downloadGameCustomEnemies } from "@/lib/api/customEnemies";
 import { useState } from "react";
 import { GmCollapsibleSectionHeading } from "./GmCollapsibleSectionHeading";
@@ -38,9 +35,11 @@ export function GmCustomEnemiesSection({
 }: GmCustomEnemiesSectionProps) {
   const enemies = game.customEnemies ?? [];
   const [busyAll, setBusyAll] = useState(false);
-  const { openByKey, setSectionOpen } = useNpcListOpenState(game.id);
-  const sectionOpen = openByKey[GM_ENEMIES_SECTION_OPEN_KEY] ?? true;
-  const sectionPanelId = `gm-enemies-section-${game.id}`;
+  const {
+    open: sectionOpen,
+    panelId: sectionPanelId,
+    toggle: toggleSection,
+  } = useGmCollapsibleSection(game.id, "enemies");
 
   return (
     <InfoCard border>
@@ -48,9 +47,7 @@ export function GmCustomEnemiesSection({
         title="Enemies"
         open={sectionOpen}
         panelId={sectionPanelId}
-        onToggle={() =>
-          setSectionOpen(GM_ENEMIES_SECTION_OPEN_KEY, !sectionOpen)
-        }
+        onToggle={toggleSection}
       />
       {sectionOpen ? (
         <div id={sectionPanelId}>
