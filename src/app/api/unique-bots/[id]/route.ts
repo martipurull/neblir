@@ -36,10 +36,10 @@ export const GET = auth(async (request: AuthNextRequest, { params }) => {
     const bot = await getUniqueBot(id);
     if (!bot) return errorResponse("Unique bot not found", 404);
 
-    const game = await getGame(bot.gameId);
+    const game = bot.gameId ? await getGame(bot.gameId) : null;
     const isMinter = bot.ownerUserId === userId;
     const isGameMaster = game?.gameMaster === userId;
-    const inGame = await userIsInGame(bot.gameId, userId);
+    const inGame = bot.gameId ? await userIsInGame(bot.gameId, userId) : false;
     if (!isMinter && !isGameMaster && !inGame) {
       return errorResponse("You do not have access to this unique bot.", 403);
     }

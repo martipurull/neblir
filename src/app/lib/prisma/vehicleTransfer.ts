@@ -57,10 +57,13 @@ export async function validateVehicleTransferParties(
       };
     }
 
-    const [fromInGame, toInGame] = await Promise.all([
-      characterIsInGame(template.gameId, fromCharacterId),
-      characterIsInGame(template.gameId, toCharacterId),
-    ]);
+    const [fromInGame, toInGame] =
+      template.gameId == null
+        ? [false, false]
+        : await Promise.all([
+            characterIsInGame(template.gameId, fromCharacterId),
+            characterIsInGame(template.gameId, toCharacterId),
+          ]);
     if (!fromInGame || !toInGame) {
       return {
         message:

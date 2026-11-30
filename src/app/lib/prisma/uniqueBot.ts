@@ -30,7 +30,7 @@ import { prisma } from "./client";
 type UniqueBotRow = {
   id: string;
   ownerUserId: string;
-  gameId: string;
+  gameId: string | null;
   sourceType: BotTemplateSourceType;
   botId: string | null;
   nameOverride: string | null;
@@ -241,7 +241,7 @@ function updateData(parsed: UniqueBotUpdate): Partial<UniqueBotWriteData> {
 export function resolveUniqueBotStats(
   row: {
     id: string;
-    gameId: string;
+    gameId: string | null;
     ownerUserId: string;
     nameOverride?: string | null;
     imageKeyOverride?: string | null;

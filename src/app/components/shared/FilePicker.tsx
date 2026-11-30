@@ -8,6 +8,8 @@ type FilePickerBaseProps = {
   id: string;
   accept: string;
   disabled?: boolean;
+  /** Page surfaces use light text. Modal surfaces use the dark shell. */
+  surface?: "page" | "modal";
   onFile: (file: File | null) => void;
 };
 
@@ -31,7 +33,9 @@ function firstDroppedFile(event: DragEvent): File | null {
 
 /** Dark game-modal file choice. Reports the chosen file; does not validate or upload. */
 export function FilePicker(props: FilePickerProps) {
-  const { id, accept, disabled = false, onFile } = props;
+  const { id, accept, disabled = false, onFile, surface = "modal" } = props;
+  const buttonVariant =
+    surface === "page" ? "secondary" : "modalFooterSecondary";
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragActive, setIsDragActive] = useState(false);
 
@@ -61,7 +65,7 @@ export function FilePicker(props: FilePickerProps) {
       <Button
         id={id}
         type="button"
-        variant="modalFooterSecondary"
+        variant={buttonVariant}
         fullWidth={false}
         disabled={disabled}
         onClick={openDialog}
@@ -88,14 +92,16 @@ export function FilePicker(props: FilePickerProps) {
         className={`rounded-md border-2 border-dashed px-4 py-4 transition-colors ${
           isDragActive
             ? "border-paleBlue bg-paleBlue/10"
-            : "border-white/40 bg-transparent"
+            : surface === "page"
+              ? "border-black/30 bg-transparent"
+              : "border-white/40 bg-transparent"
         }`}
       >
         <div className="flex flex-col items-start gap-2">
           <Button
             id={id}
             type="button"
-            variant="modalFooterSecondary"
+            variant={buttonVariant}
             fullWidth={false}
             disabled={disabled}
             onClick={(event) => {
@@ -106,7 +112,15 @@ export function FilePicker(props: FilePickerProps) {
           >
             Choose file
           </Button>
-          <p className="text-xs text-white/80">{props.hint}</p>
+          <p
+            className={
+              surface === "page"
+                ? "text-xs text-black/70"
+                : "text-xs text-white/80"
+            }
+          >
+            {props.hint}
+          </p>
         </div>
       </div>
     );

@@ -40,10 +40,13 @@ export async function validateBotHoldingTransfer(
     if (!unique) {
       return { message: "Unique bot not found", status: 404 };
     }
-    const [fromInGame, toInGame] = await Promise.all([
-      characterIsInGame(unique.gameId, fromCharacterId),
-      characterIsInGame(unique.gameId, toCharacterId),
-    ]);
+    const [fromInGame, toInGame] =
+      unique.gameId == null
+        ? [false, false]
+        : await Promise.all([
+            characterIsInGame(unique.gameId, fromCharacterId),
+            characterIsInGame(unique.gameId, toCharacterId),
+          ]);
     if (!fromInGame || !toInGame) {
       return {
         message:

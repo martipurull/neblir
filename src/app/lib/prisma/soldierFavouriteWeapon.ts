@@ -24,6 +24,7 @@ type UniqueWeaponRow = {
   sourceType: ItemSourceType;
   itemId: string | null;
   nameOverride: string | null;
+  itemType: string | null;
 };
 
 type CustomWeaponRow = {
@@ -77,6 +78,7 @@ export async function listSoldierFavouriteWeaponChoices(
         sourceType: true,
         itemId: true,
         nameOverride: true,
+        itemType: true,
       },
     }),
   ]);
@@ -161,7 +163,10 @@ function resolveUniqueWeapon(
   customById: Map<string, CustomWeaponRow>
 ): { name: string; itemType: string } | null {
   if (unique.sourceType === "STANDALONE" || unique.itemId == null) {
-    return null;
+    if (unique.itemType !== "WEAPON") return null;
+    const name = unique.nameOverride?.trim() ?? "";
+    if (name === "") return null;
+    return { name, itemType: "WEAPON" };
   }
   const template =
     unique.sourceType === "GLOBAL_ITEM"

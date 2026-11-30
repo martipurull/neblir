@@ -32,7 +32,9 @@ export const GET = auth(async (request: AuthNextRequest, { params }) => {
     }
 
     const isOwner = vehicle.ownerUserId === request.auth.user.id;
-    const inGame = await userIsInGame(vehicle.gameId, request.auth.user.id);
+    const inGame = vehicle.gameId
+      ? await userIsInGame(vehicle.gameId, request.auth.user.id)
+      : false;
     if (!isOwner && !inGame) {
       return errorResponse(
         "You do not have access to this unique vehicle.",
@@ -72,7 +74,7 @@ export const PATCH = auth(async (request: AuthNextRequest, { params }) => {
       return errorResponse("Unique vehicle not found", 404);
     }
 
-    const game = await getGame(existing.gameId);
+    const game = existing.gameId ? await getGame(existing.gameId) : null;
     if (!game) {
       return errorResponse("Game not found", 404);
     }
@@ -137,7 +139,7 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       return errorResponse("Unique vehicle not found", 404);
     }
 
-    const game = await getGame(existing.gameId);
+    const game = existing.gameId ? await getGame(existing.gameId) : null;
     if (!game) {
       return errorResponse("Game not found", 404);
     }

@@ -3,6 +3,9 @@
 import { Button } from "@/app/components/shared/Button";
 import { RemoteAvatar } from "@/app/components/shared/RemoteAvatar";
 import { UpArrowIcon } from "@/app/components/shared/UpArrowIcon";
+import { downloadCharacterPort } from "@/lib/api/characterPort";
+import { getUserSafeErrorMessage } from "@/lib/userSafeError";
+import { useUser } from "@/hooks/use-user";
 import type { Status } from "@prisma/client";
 import { Suspense, useState } from "react";
 import type { SelectDropdownOption } from "@/app/components/shared/SelectDropdown";
@@ -50,7 +53,24 @@ export function CharacterHeaderInfo({
   status,
   className,
 }: CharacterHeaderInfoProps) {
+  const { user } = useUser();
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const onExport = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      await downloadCharacterPort(characterId);
+    } catch (error) {
+      setExportError(
+        getUserSafeErrorMessage(error, "Could not export this character")
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className={`flex items-center gap-4 pb-2 ${className ?? ""}`}>
@@ -84,7 +104,24 @@ export function CharacterHeaderInfo({
           <p className="text-sm text-black">
             LVL {level} · {pathsLabel}
           </p>
+          {exportError ? (
+            <p className="text-xs text-neblirDanger">{exportError}</p>
+          ) : null}
         </div>
+
+        {user?.isSuperAdmin ? (
+          <Button
+            type="button"
+            variant="lightToolbarCompact"
+            fullWidth={false}
+            disabled={exporting}
+            onClick={() => {
+              void onExport();
+            }}
+          >
+            Export
+          </Button>
+        ) : null}
 
         {showCharacterActions ? (
           <Button

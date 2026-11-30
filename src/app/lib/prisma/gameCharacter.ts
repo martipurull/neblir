@@ -110,6 +110,24 @@ export async function userHasPlayControlInGame(
 }
 
 /**
+ * Owner sheet, or the game-scoped sheet (GM of a linked game, or the play-grant holder).
+ */
+export async function userCanOpenCharacterSheet(
+  characterId: string,
+  userId: string
+): Promise<boolean> {
+  if (await userOwnsCharacter(characterId, userId)) return true;
+  const link = await prisma.gameCharacter.findFirst({
+    where: {
+      characterId,
+      OR: [{ game: { gameMaster: userId } }, { playGrantUserId: userId }],
+    },
+    select: { id: true },
+  });
+  return link != null;
+}
+
+/**
  * Game-scoped sheet GET: GM of this game, or the play-grant holder on this link.
  */
 export async function userCanViewGameScopedCharacter(
