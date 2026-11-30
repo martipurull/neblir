@@ -159,6 +159,12 @@ GitHub Actions and Vercel run on **Linux**; local dev is usually **macOS**. Tool
 - When the same source-type walk, null check, or fetch sequence shows up in two places, move it into one function and call that function from both.
 - Name a value for what it holds. An override map is `SourceOverrideFields`, not a generic bag.
 
+## 17) Keep commits off main
+
+- When you start a task, check the current branch. If it is `main`, `develop`, detached, or otherwise not a feature branch, tell the user before editing or committing, and wait for which feature branch to use.
+- Make every commit on that feature branch. `main` advances only when a GitHub pull request is merged.
+- Do not commit, amend, rebase, or push on `main` unless the user explicitly tells you to commit on `main`.
+
 ## Agent skills
 
 ### Issue tracker
