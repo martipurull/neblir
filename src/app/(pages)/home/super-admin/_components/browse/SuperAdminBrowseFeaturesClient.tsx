@@ -10,6 +10,7 @@ import {
   ResourceBrowseGridItem,
 } from "@/app/components/shared/ResourceBrowseGrid";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { richTextToPlainTextPreview } from "@/app/lib/tiptap/richTextPlainTextPreview";
 import { getCatalogueFeatures } from "@/lib/api/features";
 import { useMemo, useState } from "react";
@@ -106,7 +107,7 @@ export function SuperAdminBrowseFeaturesClient() {
               <ResourceGridCard
                 href={`/home/super-admin/features/${feature.id}/edit`}
                 title={feature.name}
-                meta={`Rank ${feature.minPathRank}+ · grade ≤${feature.maxGrade} · ${feature.applicablePaths.join(", ")}`}
+                meta={`Rank ${feature.minPathRank}+ · grade ≤${feature.maxGrade} · ${feature.applicablePaths.map(formatStoredToken).join(", ")}`}
                 richBody={feature.description}
               />
             </ResourceBrowseGridItem>

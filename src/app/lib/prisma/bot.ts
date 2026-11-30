@@ -169,6 +169,13 @@ export async function getBotsByIds(ids: string[]): Promise<OfficialBot[]> {
   return rows.map(mapPrismaBotToApi);
 }
 
+export async function officialBotImageById(
+  ids: string[]
+): Promise<Map<string, string | null>> {
+  const bots = await getBotsByIds(ids);
+  return new Map(bots.map((bot) => [bot.id, bot.imageKey ?? null]));
+}
+
 export async function getBot(id: string): Promise<OfficialBot | null> {
   const row = await botPrisma.bot.findUnique({ where: { id } });
   return row ? mapPrismaBotToApi(row) : null;

@@ -13,6 +13,8 @@ const prismaMock = {
   gameUser: { findFirst: vi.fn(), deleteMany: vi.fn() },
   gameInvite: { deleteMany: vi.fn() },
   rollEvent: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+  customItem: { findMany: vi.fn() },
+  pathCharacter: { updateMany: vi.fn() },
   $transaction: vi.fn(),
 };
 
@@ -35,6 +37,8 @@ describe("gameMembership", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaMock.botCharacter.findMany.mockResolvedValue([]);
+    prismaMock.customItem.findMany.mockResolvedValue([]);
+    prismaMock.pathCharacter.updateMany.mockResolvedValue({ count: 0 });
     prismaMock.$transaction.mockImplementation(async (ops: unknown[]) => {
       for (const op of ops) {
         await op;
@@ -78,6 +82,31 @@ describe("gameMembership", () => {
             combatantId: "e-1",
           }),
         ],
+      });
+    });
+
+    it("clears a custom favourite from that game", async () => {
+      prismaMock.game.findUnique.mockResolvedValue({ initiativeOrder: [] });
+      prismaMock.gameCharacter.deleteMany.mockResolvedValue({ count: 1 });
+      prismaMock.customItem.findMany.mockResolvedValue([
+        { id: "custom-1" },
+        { id: "custom-2" },
+      ]);
+
+      const { unlinkCharacterFromGame } =
+        await import("@/app/lib/prisma/gameMembership");
+      await unlinkCharacterFromGame("g-1", "c-1");
+
+      expect(prismaMock.pathCharacter.updateMany).toHaveBeenCalledWith({
+        where: {
+          characterId: { in: ["c-1"] },
+          favouriteWeaponSourceType: "CUSTOM_ITEM",
+          favouriteWeaponItemId: { in: ["custom-1", "custom-2"] },
+        },
+        data: {
+          favouriteWeaponSourceType: null,
+          favouriteWeaponItemId: null,
+        },
       });
     });
   });
@@ -127,6 +156,38 @@ describe("gameMembership", () => {
       });
       expect(prismaMock.gameUser.deleteMany).toHaveBeenCalledWith({
         where: { gameId: "g-1", userId: "u-2" },
+      });
+    });
+
+    it("clears custom favourites for characters unlinked with the player", async () => {
+      prismaMock.game.findUnique.mockResolvedValue({
+        gameMaster: "gm-1",
+        initiativeOrder: [],
+      });
+      prismaMock.gameUser.findFirst.mockResolvedValue({ id: "gu-1" });
+      prismaMock.characterUser.findMany.mockResolvedValue([
+        { characterId: "c-1" },
+      ]);
+      prismaMock.gameCharacter.findMany.mockResolvedValue([
+        { characterId: "c-1" },
+      ]);
+      prismaMock.customItem.findMany.mockResolvedValue([{ id: "custom-1" }]);
+
+      const { removePlayerFromGame } =
+        await import("@/app/lib/prisma/gameMembership");
+      const result = await removePlayerFromGame("g-1", "u-2");
+
+      expect(result).toEqual({ ok: true, removedCharacterIds: ["c-1"] });
+      expect(prismaMock.pathCharacter.updateMany).toHaveBeenCalledWith({
+        where: {
+          characterId: { in: ["c-1"] },
+          favouriteWeaponSourceType: "CUSTOM_ITEM",
+          favouriteWeaponItemId: { in: ["custom-1"] },
+        },
+        data: {
+          favouriteWeaponSourceType: null,
+          favouriteWeaponItemId: null,
+        },
       });
     });
   });

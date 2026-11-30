@@ -306,6 +306,57 @@ describe("/api/games/[id]/custom-bots/[botId] handlers", () => {
     );
   });
 
+  it("PATCH returns saved custom bot prose HTML unchanged and stores a blank action note as blank", async () => {
+    const description = "<p>A hauler frame.</p>";
+    const usage = "<p>Follows the holder.</p>";
+    const notes = "<p>Loud hydraulics.</p>";
+    const actionDescription = "<p>Scan the lane.</p>";
+    const actionNotes = "<p>Stay quiet.</p>";
+    const { PATCH } =
+      await import("@/app/api/games/[id]/custom-bots/[botId]/route");
+
+    const response = await invokeRoute(
+      PATCH,
+      makeAuthedRequest(
+        {
+          description,
+          usage,
+          notes,
+          actions: [
+            {
+              name: "Scan",
+              description: actionDescription,
+              notes: actionNotes,
+              numberOfDice: 1,
+              attribute: null,
+              damage: null,
+            },
+            {
+              name: "Idle",
+              description: "",
+              notes: "",
+              numberOfDice: 0,
+              attribute: null,
+              damage: null,
+            },
+          ],
+        },
+        "gm-1"
+      ),
+      params()
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.description).toBe(description);
+    expect(body.usage).toBe(usage);
+    expect(body.notes).toBe(notes);
+    expect(body.actions[0].description).toBe(actionDescription);
+    expect(body.actions[0].notes).toBe(actionNotes);
+    expect(body.actions[1].description).toBeNull();
+    expect(body.actions[1].notes).toBeNull();
+  });
+
   it("PATCH rejects Grid Protection as a bot action attribute", async () => {
     const { PATCH } =
       await import("@/app/api/games/[id]/custom-bots/[botId]/route");

@@ -16,6 +16,8 @@ const prismaMock = {
     update: vi.fn(),
     delete: vi.fn(),
   },
+  customItem: { findMany: vi.fn() },
+  pathCharacter: { updateMany: vi.fn() },
 };
 
 vi.mock("@/app/lib/prisma/game", () => ({
@@ -40,6 +42,8 @@ describe("DELETE /api/games/[id]/characters", () => {
     prismaMock.gameCharacter.findFirst.mockResolvedValue({ id: "gc-1" });
     prismaMock.gameCharacter.deleteMany.mockResolvedValue({ count: 1 });
     prismaMock.botCharacter.findMany.mockResolvedValue([{ id: "hold-1" }]);
+    prismaMock.customItem.findMany.mockResolvedValue([]);
+    prismaMock.pathCharacter.updateMany.mockResolvedValue({ count: 0 });
     prismaMock.game.findUnique.mockResolvedValue({
       initiativeOrder: [
         {

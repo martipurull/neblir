@@ -10,6 +10,7 @@ const getResolvedUniqueItemMock = vi.fn();
 const getUniqueItemMock = vi.fn();
 const updateUniqueItemMock = vi.fn();
 const deleteUniqueItemMock = vi.fn();
+const clearFavouriteWeaponPointersToUniqueItemMock = vi.fn();
 const safeParseMock = vi.fn();
 
 vi.mock("@/app/lib/prisma/uniqueItem", () => ({
@@ -17,6 +18,11 @@ vi.mock("@/app/lib/prisma/uniqueItem", () => ({
   getUniqueItem: getUniqueItemMock,
   updateUniqueItem: updateUniqueItemMock,
   deleteUniqueItem: deleteUniqueItemMock,
+}));
+
+vi.mock("@/app/lib/prisma/pathCharacter", () => ({
+  clearFavouriteWeaponPointersToUniqueItem:
+    clearFavouriteWeaponPointersToUniqueItemMock,
 }));
 
 vi.mock("@/app/lib/types/item", () => ({
@@ -82,9 +88,10 @@ describe("/api/unique-items/[id] route handlers", () => {
     expect(response.status).toBe(200);
   });
 
-  it("DELETE returns 204 on success", async () => {
+  it("DELETE returns 204 and clears favourite-weapon pointers", async () => {
     getUniqueItemMock.mockResolvedValue({ id: "u-1" });
     deleteUniqueItemMock.mockResolvedValue(undefined);
+    clearFavouriteWeaponPointersToUniqueItemMock.mockResolvedValue(undefined);
     const { DELETE } = await import("@/app/api/unique-items/[id]/route");
 
     const response = await invokeRoute(
@@ -93,5 +100,9 @@ describe("/api/unique-items/[id] route handlers", () => {
       makeParams({ id: "u-1" })
     );
     expect(response.status).toBe(204);
+    expect(clearFavouriteWeaponPointersToUniqueItemMock).toHaveBeenCalledWith(
+      "u-1"
+    );
+    expect(deleteUniqueItemMock).toHaveBeenCalledWith("u-1");
   });
 });

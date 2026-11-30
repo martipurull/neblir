@@ -481,7 +481,7 @@ export type UniqueBotUpdate = z.infer<typeof uniqueBotUpdateSchema>;
 const uniqueBotRecordSchema = z.object({
   id: z.string(),
   ownerUserId: z.string(),
-  gameId: z.string(),
+  gameId: z.string().nullable(),
   sourceType: botTemplateSourceTypeSchema,
   botId: z.string().nullish(),
   nameOverride: z.string().nullish(),

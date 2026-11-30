@@ -84,6 +84,18 @@ describe("buildStandaloneResolvedItem", () => {
     expect(r.isSpeedAltered).toBe(false);
   });
 
+  it("keeps a standalone weapon type", async () => {
+    const { buildStandaloneResolvedItem } =
+      await import("@/app/lib/prisma/uniqueItem");
+    const row = minimalUniqueRow({
+      id: "u-weapon",
+      sourceType: "STANDALONE",
+      nameOverride: "Campaign rifle",
+      itemType: "WEAPON",
+    });
+    expect(buildStandaloneResolvedItem(row).type).toBe("WEAPON");
+  });
+
   it("uses Unknown item when name is blank after trim", async () => {
     const { buildStandaloneResolvedItem } =
       await import("@/app/lib/prisma/uniqueItem");

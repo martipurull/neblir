@@ -1,30 +1,56 @@
 import { PathName } from "@prisma/client";
 import { z } from "zod";
-import { itemResponseSchema } from "./item";
 
 export const pathName = z.nativeEnum(PathName);
 
-/** Catalogue weapon shown on a Soldier path (display-only reminder). */
-const soldierFavouriteWeaponSchema = itemResponseSchema
-  .pick({
-    id: true,
-    name: true,
-    description: true,
-    imageKey: true,
-    type: true,
-  })
-  .extend({
-    type: z.literal("WEAPON"),
-  });
+export const favouriteWeaponSourceTypeSchema = z.enum([
+  "GLOBAL_ITEM",
+  "CUSTOM_ITEM",
+  "UNIQUE_ITEM",
+]);
+
+export type FavouriteWeaponSourceType = z.infer<
+  typeof favouriteWeaponSourceTypeSchema
+>;
+
+/** Soldier favourite weapon shown on the path (display-only reminder). */
+const soldierFavouriteWeaponSchema = z.object({
+  sourceType: favouriteWeaponSourceTypeSchema,
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  imageKey: z.string().nullish(),
+  type: z.literal("WEAPON"),
+});
 
 export type SoldierFavouriteWeapon = z.infer<
   typeof soldierFavouriteWeaponSchema
 >;
 
+const soldierFavouriteWeaponChoiceSchema = z.object({
+  sourceType: favouriteWeaponSourceTypeSchema,
+  id: z.string(),
+  name: z.string(),
+});
+
+export const soldierFavouriteWeaponChoiceListSchema = z.object({
+  weapons: z.array(soldierFavouriteWeaponChoiceSchema),
+});
+
+export type SoldierFavouriteWeaponChoice = z.infer<
+  typeof soldierFavouriteWeaponChoiceSchema
+>;
+
 export const soldierFavouriteWeaponUpdateSchema = z
   .object({
     pathId: z.string().min(1),
-    favouriteWeaponItemId: z.string().min(1).nullable(),
+    favouriteWeapon: z
+      .object({
+        sourceType: favouriteWeaponSourceTypeSchema,
+        recordId: z.string().min(1),
+      })
+      .strict()
+      .nullable(),
   })
   .strict();
 
@@ -67,7 +93,6 @@ export const pathSchema = z.object({
   rank: z.number().optional(),
   /** PathCharacter row id (for Soldier favourite-weapon updates). */
   pathCharacterId: z.string().optional(),
-  favouriteWeaponItemId: z.string().nullish().optional(),
   favouriteWeapon: soldierFavouriteWeaponSchema.nullish().optional(),
 });
 

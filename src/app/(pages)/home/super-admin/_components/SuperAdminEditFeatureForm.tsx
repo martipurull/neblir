@@ -7,6 +7,7 @@ import { ErrorState } from "@/app/components/shared/ErrorState";
 import { InfoCard } from "@/app/components/shared/InfoCard";
 import { LoadingState } from "@/app/components/shared/LoadingState";
 import { RichTextField } from "@/app/components/shared/RichTextField";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { featureCatalogueUpdateSchema } from "@/app/lib/types/featureCatalogue";
 import { getCatalogueFeature } from "@/lib/api/features";
 import { serializeEditorToStoredHtml } from "@/app/lib/tiptap/richText";
@@ -253,7 +254,7 @@ export function SuperAdminEditFeatureForm({
                     key={p}
                     checked={selectedPaths.has(p)}
                     onChange={(on) => togglePath(p, on)}
-                    label={p.replaceAll("_", " ")}
+                    label={formatStoredToken(p)}
                   />
                 ))}
               </div>

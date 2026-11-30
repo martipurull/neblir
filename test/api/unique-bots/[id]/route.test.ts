@@ -117,6 +117,44 @@ describe("PATCH /api/unique-bots/[id]", () => {
     expect(updateBotCharacterMock).not.toHaveBeenCalled();
   });
 
+  it("PATCH returns saved unique bot prose HTML unchanged", async () => {
+    const description = "<p>A quiet mule.</p>";
+    const usage = "<p>Haul in the dark.</p>";
+    const notes = "<p>Painted black.</p>";
+    const actionDescription = "<p>Weld the seam.</p>";
+    const actionNotes = "<p>Let it cool.</p>";
+    const { PATCH } = await import("@/app/api/unique-bots/[id]/route");
+    const response = await invokeRoute(
+      PATCH,
+      makeAuthedRequest(
+        {
+          descriptionOverride: description,
+          usageOverride: usage,
+          notesOverride: notes,
+          actionsOverride: [
+            {
+              name: "Weld",
+              description: actionDescription,
+              notes: actionNotes,
+              numberOfDice: 1,
+              attribute: null,
+              damage: null,
+            },
+          ],
+        },
+        "minter-1"
+      ),
+      makeParams({ id: "ub-1" })
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.descriptionOverride).toBe(description);
+    expect(body.usageOverride).toBe(usage);
+    expect(body.notesOverride).toBe(notes);
+    expect(body.actionsOverride[0].description).toBe(actionDescription);
+    expect(body.actionsOverride[0].notes).toBe(actionNotes);
+  });
+
   it("PATCH stores an actions override, including an empty list", async () => {
     const { PATCH } = await import("@/app/api/unique-bots/[id]/route");
     const actionsOverride = [
@@ -280,6 +318,32 @@ describe("GET /api/unique-bots/[id]", () => {
       makeParams({ id: "missing" })
     );
     expect(response.status).toBe(404);
+  });
+
+  it("returns a game-less unique bot to its minter", async () => {
+    getUniqueBotMock.mockResolvedValue({ ...mule, gameId: null });
+    const { GET } = await import("@/app/api/unique-bots/[id]/route");
+    const response = await invokeRoute(
+      GET,
+      makeAuthedRequest(undefined, "minter-1"),
+      makeParams({ id: "ub-1" })
+    );
+    expect(response.status).toBe(200);
+    expect(getGameMock).not.toHaveBeenCalled();
+    expect(userIsInGameMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses a stranger when the unique bot has no game", async () => {
+    getUniqueBotMock.mockResolvedValue({ ...mule, gameId: null });
+    const { GET } = await import("@/app/api/unique-bots/[id]/route");
+    const response = await invokeRoute(
+      GET,
+      makeAuthedRequest(undefined, "stranger"),
+      makeParams({ id: "ub-1" })
+    );
+    expect(response.status).toBe(403);
+    expect(getGameMock).not.toHaveBeenCalled();
+    expect(userIsInGameMock).not.toHaveBeenCalled();
   });
 
   it("refuses a user who is not the minter, the game master, or in the game", async () => {

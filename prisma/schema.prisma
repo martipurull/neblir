@@ -577,8 +577,11 @@ model CustomVehicle {
 model UniqueVehicle {
   id          String @id @default(auto()) @map("_id") @db.ObjectId
   ownerUserId String @db.ObjectId
-  gameId      String @db.ObjectId
-  game        Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  /**
+   * Absent when a character port recreates the record with no game.
+   */
+  gameId      String? @db.ObjectId
+  game        Game?   @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   // template it’s based on (vehicleId null when sourceType is STANDALONE)
   sourceType VehicleSourceType
@@ -841,8 +844,11 @@ model CustomBot {
 model UniqueBot {
   id          String                @id @default(auto()) @map("_id") @db.ObjectId
   ownerUserId String                @db.ObjectId
-  gameId      String                @db.ObjectId
-  game        Game                  @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  /**
+   * Absent when a character port recreates the record with no game.
+   */
+  gameId      String?               @db.ObjectId
+  game        Game?                 @relation(fields: [gameId], references: [id], onDelete: Cascade)
   /**
    * OFFICIAL and CUSTOM point at a template. STANDALONE stores its own stats.
    */
@@ -1201,8 +1207,6 @@ model Item {
   isSpeedAltered              Boolean                    @default(false)
   protectedFromOfficialImport Boolean                    @default(false)
 
-  soldierFavouriteWeaponPathCharacters PathCharacter[] @relation("SoldierFavouriteWeapon")
-
   @@unique([name])
 }
 
@@ -1262,6 +1266,10 @@ model UniqueItem {
   // template it’s based on (itemId null when sourceType is STANDALONE)
   sourceType ItemSourceType
   itemId     String?        @db.ObjectId
+  /**
+   * Standalone item type. Null inherits the template, or General item when there is none.
+   */
+  itemType   ItemType?
 
   attackRollOverride        ItemWeaponAttackRollType[]
   attackMeleeBonusOverride  Int?
@@ -1348,15 +1356,19 @@ model Path {
 }
 
 model PathCharacter {
-  id                    String  @id @default(auto()) @map("_id") @db.ObjectId
-  pathId                String  @db.ObjectId
-  characterId           String  @db.ObjectId
-  rank                  Int
-  favouriteWeaponItemId String? @db.ObjectId
+  id                        String          @id @default(auto()) @map("_id") @db.ObjectId
+  pathId                    String          @db.ObjectId
+  characterId               String          @db.ObjectId
+  rank                      Int
+  /**
+   * Soldier favourite. Null source with an id is a legacy Official weapon.
+   * GLOBAL_ITEM, UNIQUE_ITEM, or CUSTOM_ITEM. Not an inventory holding.
+   */
+  favouriteWeaponSourceType ItemSourceType?
+  favouriteWeaponItemId     String?         @db.ObjectId
 
-  path            Path      @relation(fields: [pathId], references: [id])
-  character       Character @relation(fields: [characterId], references: [id])
-  favouriteWeapon Item?     @relation("SoldierFavouriteWeapon", fields: [favouriteWeaponItemId], references: [id])
+  path      Path      @relation(fields: [pathId], references: [id])
+  character Character @relation(fields: [characterId], references: [id])
 
   @@unique([pathId, characterId])
   @@index([pathId])

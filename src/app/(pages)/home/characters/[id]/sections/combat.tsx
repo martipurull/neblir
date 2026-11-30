@@ -15,7 +15,7 @@ import { Button } from "@/app/components/shared/Button";
 import { KeyValueRow } from "./section-shared";
 
 interface CombatSectionOptions {
-  onClearReactions: () => void;
+  onRefundReaction: () => void;
   usedReactions: number;
   initiative: {
     gameDetails: GameDetail[];
@@ -149,7 +149,7 @@ export function getCombatSection(
         }
         title={
           options.usedReactions === 0
-            ? "No reactions to clear — this character still has all reactions available this round."
+            ? "No Reaction to refund — this character still has every Reaction this round."
             : undefined
         }
       >
@@ -158,10 +158,10 @@ export function getCombatSection(
           variant="semanticWarningOutline"
           fullWidth={false}
           disabled={options.usedReactions === 0}
-          onClick={options.onClearReactions}
+          onClick={options.onRefundReaction}
           className="!px-2 !py-1 !text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-1"
         >
-          Clear Reactions
+          Refund Reaction
         </Button>
       </span>
     ),

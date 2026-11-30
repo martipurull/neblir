@@ -47,10 +47,7 @@ export function GmCombatTrackerRow({
           })
         : null;
 
-  const imageKey =
-    entry.combatantType === "ENEMY"
-      ? (enemy?.imageKey ?? null)
-      : (character?.avatarKey ?? null);
+  const imageKey = entry.imageKey ?? null;
 
   const enemyStatus =
     enemy != null ? (enemy.status as EnemyInstanceStatus) : null;

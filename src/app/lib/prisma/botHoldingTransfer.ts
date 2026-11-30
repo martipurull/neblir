@@ -9,6 +9,7 @@ import { moveBotCharacter } from "./botCharacter";
 import { getCustomBot } from "./customBot";
 import { getUniqueBot } from "./uniqueBot";
 import {
+  bothCharactersAreInGame,
   characterIsInGame,
   charactersShareAnyGame,
   viewerCanGiveItemToRecipient,
@@ -40,10 +41,11 @@ export async function validateBotHoldingTransfer(
     if (!unique) {
       return { message: "Unique bot not found", status: 404 };
     }
-    const [fromInGame, toInGame] = await Promise.all([
-      characterIsInGame(unique.gameId, fromCharacterId),
-      characterIsInGame(unique.gameId, toCharacterId),
-    ]);
+    const [fromInGame, toInGame] = await bothCharactersAreInGame(
+      unique.gameId,
+      fromCharacterId,
+      toCharacterId
+    );
     if (!fromInGame || !toInGame) {
       return {
         message:

@@ -1,20 +1,32 @@
 "use client";
 
+import { ChosenFileName } from "@/app/components/shared/ChosenFileName";
 import { ErrorState } from "@/app/components/shared/ErrorState";
+import { FilePicker } from "@/app/components/shared/FilePicker";
 import { InfoCard } from "@/app/components/shared/InfoCard";
 import { LoadingState } from "@/app/components/shared/LoadingState";
 import { PageSection } from "@/app/components/shared/PageSection";
 import { PageSubtitle } from "@/app/components/shared/PageSubtitle";
 import { PageTitle } from "@/app/components/shared/PageTitle";
 import { ResourceListCard } from "@/app/components/shared/ResourceListCard";
+import {
+  appButtonVariantClassName,
+  linkAsInlineButtonClassName,
+} from "@/app/components/shared/buttonStyles";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { characterSheetHref, createCharacterHref } from "@/app/lib/navParent";
+import { useCharacterPortImport } from "@/hooks/use-character-port-import";
 import { useCharacters } from "@/hooks/use-characters";
 import { useImageUrls } from "@/hooks/use-image-urls";
+import { useUser } from "@/hooks/use-user";
 import Link from "next/link";
 import React, { useMemo } from "react";
 
 const CharactersPage: React.FC = () => {
+  const { user } = useUser();
   const { characters, loading, error, refetch } = useCharacters();
+  const { importing, importError, chosenFile, importFile } =
+    useCharacterPortImport();
   const imageEntries = useMemo(
     () =>
       characters.map((character) => ({
@@ -34,12 +46,38 @@ const CharactersPage: React.FC = () => {
             Create and manage your character sheets, inventory, and progression.
           </PageSubtitle>
         </div>
-        <Link
-          href={createCharacterHref({ fresh: true })}
-          className="inline-flex shrink-0 items-center justify-center rounded-md border border-black bg-black px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-black/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-black"
-        >
-          Create Character
-        </Link>
+        <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2">
+            {user?.isSuperAdmin ? (
+              <FilePicker
+                id="import-character-port"
+                chrome="button"
+                surface="page"
+                buttonLabel={importing ? "Importing…" : "Import character"}
+                accept="application/json,.json"
+                disabled={importing}
+                onFile={importFile}
+              />
+            ) : null}
+            <Link
+              href={createCharacterHref({ fresh: true })}
+              className={`${linkAsInlineButtonClassName} ${appButtonVariantClassName.primary}`}
+            >
+              Create Character
+            </Link>
+          </div>
+          {chosenFile ? (
+            <ChosenFileName
+              label="Selected"
+              fileName={chosenFile.name}
+              fileSizeBytes={chosenFile.size}
+              surface="page"
+            />
+          ) : null}
+          {importError ? (
+            <p className="text-sm text-neblirDanger">{importError}</p>
+          ) : null}
+        </div>
       </div>
       <InfoCard border={false}>
         {loading && <LoadingState text="Loading characters..." />}
@@ -68,7 +106,7 @@ const CharactersPage: React.FC = () => {
                     <>
                       LVL {character.level} ·{" "}
                       {character.paths.length > 0
-                        ? character.paths.join(" / ")
+                        ? character.paths.map(formatStoredToken).join(" / ")
                         : "No path"}
                     </>
                   }

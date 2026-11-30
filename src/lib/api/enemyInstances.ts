@@ -96,7 +96,7 @@ export async function getEnemyInstance(
 ): Promise<EnemyInstanceDetailResponse> {
   const response = await fetch(
     `/api/games/${encodeURIComponent(gameId)}/enemy-instances/${encodeURIComponent(instanceId)}`,
-    { method: "GET" }
+    { method: "GET", cache: "no-store" }
   );
   if (!response.ok) {
     let payload: ApiErrorPayload | undefined;

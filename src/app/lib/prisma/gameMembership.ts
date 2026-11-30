@@ -1,4 +1,5 @@
 import type { InitiativeEntry } from "@prisma/client";
+import { clearCustomFavouriteWeaponsForGame } from "./soldierFavouriteWeapon";
 import { prisma } from "./client";
 import { updateGame } from "./game";
 import { userIsGameMaster } from "./gameCharacter";
@@ -70,6 +71,7 @@ export async function unlinkCharacterFromGame(
     if (nextInitiative.length !== (game.initiativeOrder ?? []).length) {
       await updateGame(gameId, { initiativeOrder: nextInitiative });
     }
+    await clearCustomFavouriteWeaponsForGame(gameId, [characterId]);
   }
 
   return {
@@ -168,6 +170,8 @@ export async function removePlayerFromGame(
   if (nextInitiative.length !== (game.initiativeOrder ?? []).length) {
     await updateGame(gameId, { initiativeOrder: nextInitiative });
   }
+
+  await clearCustomFavouriteWeaponsForGame(gameId, removedCharacterIds);
 
   return { ok: true, removedCharacterIds };
 }

@@ -29,9 +29,9 @@ function sharedMarkColours(mark: CharacterStatusMark): {
 }
 
 describe("characterStatusMark", () => {
-  it("describes Deceased as a pale blue pill with a danger border and danger text", () => {
+  it("describes Dead as a pale blue pill with a danger border and danger text", () => {
     expect(characterStatusMark("DECEASED")).toEqual({
-      label: "Deceased",
+      label: "Dead",
       showPill: true,
       showCross: true,
       fillClassName: "bg-paleBlue",
@@ -62,7 +62,7 @@ describe("characterStatusMark", () => {
     });
   });
 
-  it("shows the portrait × for Deceased and hides it for Deranged and Alive", () => {
+  it("shows the portrait × for Dead and hides it for Deranged and Alive", () => {
     expect(characterStatusMark("DECEASED").showCross).toBe(true);
     expect(characterStatusMark("DERANGED").showCross).toBe(false);
     expect(characterStatusMark("ALIVE").showCross).toBe(false);
@@ -70,7 +70,7 @@ describe("characterStatusMark", () => {
 });
 
 describe("sheetStatusBanner", () => {
-  it("reads the Deceased status mark and stays a banner", () => {
+  it("reads the Dead status mark and stays a banner", () => {
     const mark = characterStatusMark("DECEASED");
     const colours = sharedMarkColours(mark);
     const banner = sheetStatusBanner("DECEASED");
@@ -100,7 +100,7 @@ describe("sheetStatusBanner", () => {
 });
 
 describe("npcCardStatusPill", () => {
-  it("reads the Deceased status mark and stays a pill", () => {
+  it("reads the Dead status mark and stays a pill", () => {
     const mark = characterStatusMark("DECEASED");
     const colours = sharedMarkColours(mark);
     const pill = npcCardStatusPill("DECEASED");

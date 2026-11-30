@@ -8,8 +8,9 @@ import {
   SelectDropdown,
   type SelectDropdownOption,
 } from "@/app/components/shared/SelectDropdown";
-import { TextArea } from "@/app/components/shared/TextArea";
+import { RichTextField } from "@/app/components/shared/RichTextField";
 import { TextField } from "@/app/components/shared/TextField";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type { BotAction, BotActionAttribute } from "@/app/lib/types/botAction";
 import {
   weaponDamageTypeSchema,
@@ -26,7 +27,7 @@ const ATTRIBUTE_OPTIONS: SelectDropdownOption<"" | BotActionAttribute>[] = [
 const DAMAGE_TYPE_OPTIONS: SelectDropdownOption<WeaponDamageType>[] =
   weaponDamageTypeSchema.options.map((value) => ({
     value,
-    label: value.replace(/_/g, " "),
+    label: formatStoredToken(value),
   }));
 
 function emptyAction(): BotAction {
@@ -166,18 +167,19 @@ export function BotActionListEditor({
                       label="Description"
                       variant={variant}
                     />
-                    <TextArea
+                    <RichTextField
                       id={`${prefix}-description`}
                       variant={variant}
-                      rows={2}
                       value={action.description ?? ""}
                       disabled={disabled}
-                      onChange={(event) =>
+                      minHeightClass="min-h-[7rem]"
+                      onChange={(html) =>
                         update(index, {
                           ...action,
-                          description: event.target.value,
+                          description: html.length > 0 ? html : null,
                         })
                       }
+                      onBlur={() => {}}
                     />
                   </div>
                   <div>
@@ -186,15 +188,19 @@ export function BotActionListEditor({
                       label="Notes"
                       variant={variant}
                     />
-                    <TextArea
+                    <RichTextField
                       id={`${prefix}-notes`}
                       variant={variant}
-                      rows={2}
                       value={action.notes ?? ""}
                       disabled={disabled}
-                      onChange={(event) =>
-                        update(index, { ...action, notes: event.target.value })
+                      minHeightClass="min-h-[7rem]"
+                      onChange={(html) =>
+                        update(index, {
+                          ...action,
+                          notes: html.length > 0 ? html : null,
+                        })
                       }
+                      onBlur={() => {}}
                     />
                   </div>
                   <div>

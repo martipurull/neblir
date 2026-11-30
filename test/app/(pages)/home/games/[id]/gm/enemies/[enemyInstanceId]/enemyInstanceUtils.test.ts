@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   decideEnemyHealthDelta,
+  enemyStatusLabel,
   mergeEnemyInstancePatch,
 } from "@/app/(pages)/home/games/[id]/gm/enemies/[enemyInstanceId]/enemyInstanceUtils";
 import type { EnemyInstanceDetailResponse } from "@/lib/api/enemyInstances";
+
+describe("enemyStatusLabel", () => {
+  it("labels stored DEAD as Dead and keeps Defeated and Active", () => {
+    expect(enemyStatusLabel("DEAD")).toBe("Dead");
+    expect(enemyStatusLabel("DEFEATED")).toBe("Defeated");
+    expect(enemyStatusLabel("ACTIVE")).toBe("Active");
+  });
+});
 
 describe("decideEnemyHealthDelta", () => {
   it("persists a reduced currentHealth when HP stays above 0", () => {

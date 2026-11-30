@@ -100,6 +100,7 @@ describe("/api/bots/[id] route handlers", () => {
       id: "bot-1",
       accessType: "PLAYER",
       name: "Loader",
+      description: "A hauler frame.",
     });
   });
 
@@ -207,6 +208,59 @@ describe("/api/bots/[id] route handlers", () => {
       },
       { officialCatalogueWrite: true }
     );
+  });
+
+  it("PATCH returns saved Official bot prose HTML unchanged and stores a blank action note as blank", async () => {
+    const description = "<p>A hauler frame.</p>";
+    const usage = "<p>Follows the holder.</p>";
+    const notes = "<p>Loud hydraulics.</p>";
+    const actionDescription = "<p>Scan the lane.</p>";
+    const actionNotes = "<p>Stay quiet.</p>";
+    updateBotMock.mockImplementation(
+      async (_id: string, data: Record<string, unknown>) => ({
+        id: "bot-1",
+        ...data,
+      })
+    );
+    const { PATCH } = await import("@/app/api/bots/[id]/route");
+
+    const response = await invokeRoute(
+      PATCH,
+      makeAuthedRequest({
+        description,
+        usage,
+        notes,
+        actions: [
+          {
+            name: "Scan",
+            description: actionDescription,
+            notes: actionNotes,
+            numberOfDice: 1,
+            attribute: null,
+            damage: null,
+          },
+          {
+            name: "Idle",
+            description: "",
+            notes: "",
+            numberOfDice: 0,
+            attribute: null,
+            damage: null,
+          },
+        ],
+      }),
+      makeParams({ id: "bot-1" })
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.description).toBe(description);
+    expect(body.usage).toBe(usage);
+    expect(body.notes).toBe(notes);
+    expect(body.actions[0].description).toBe(actionDescription);
+    expect(body.actions[0].notes).toBe(actionNotes);
+    expect(body.actions[1].description).toBeNull();
+    expect(body.actions[1].notes).toBeNull();
   });
 
   it("PATCH returns 200 when the bot keeps its own Official name", async () => {

@@ -93,7 +93,10 @@ export const POST = auth(async (request: AuthNextRequest, { params }) => {
       if (unique.ownerUserId !== userId) {
         return errorResponse("You can only add a unique bot you minted.", 403);
       }
-      if (!(await characterIsInGame(unique.gameId, characterId))) {
+      if (
+        unique.gameId == null ||
+        !(await characterIsInGame(unique.gameId, characterId))
+      ) {
         return errorResponse(
           "Character is not linked to the supplied game.",
           400

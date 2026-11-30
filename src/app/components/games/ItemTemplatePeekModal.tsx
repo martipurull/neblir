@@ -3,6 +3,7 @@
 import { Button } from "@/app/components/shared/Button";
 import { ImageLoadingSkeleton } from "@/app/components/shared/ImageLoadingSkeleton";
 import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type { ItemBrowseDetailFields } from "@/app/lib/types/itemBrowseDetail";
 import { formatWeightKgForDisplay } from "@/app/lib/carryWeightUtils";
 import { useImageUrls } from "@/hooks/use-image-urls";
@@ -83,7 +84,9 @@ export function ItemTemplatePeekModal({ item, onClose }: Props) {
               <span className="block text-[10px] font-medium uppercase tracking-wider text-white/50">
                 Type
               </span>
-              <p className="mt-0.5 text-white">{item.type}</p>
+              <p className="mt-0.5 text-white">
+                {formatStoredToken(item.type)}
+              </p>
             </div>
             <div>
               <span className="block text-[10px] font-medium uppercase tracking-wider text-white/50">
@@ -125,7 +128,7 @@ export function ItemTemplatePeekModal({ item, onClose }: Props) {
               <p className="mt-0.5 text-white">
                 Yes
                 {item.equipSlotTypes?.length
-                  ? ` · ${item.equipSlotTypes.join(", ")}`
+                  ? ` · ${item.equipSlotTypes.map(formatStoredToken).join(", ")}`
                   : ""}
               </p>
             </div>
@@ -174,7 +177,9 @@ export function ItemTemplatePeekModal({ item, onClose }: Props) {
               <span className="block text-[10px] font-medium uppercase tracking-wider text-white/50">
                 Attack
               </span>
-              <p className="mt-0.5 text-white">{item.attackRoll.join(", ")}</p>
+              <p className="mt-0.5 text-white">
+                {item.attackRoll.map(formatStoredToken).join(", ")}
+              </p>
             </div>
           ) : null}
         </div>

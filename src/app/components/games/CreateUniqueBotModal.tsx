@@ -8,13 +8,13 @@ import { DarkBotCombatFields } from "@/app/components/games/DarkBotCombatFields"
 import { DarkBotTrackFields } from "@/app/components/games/DarkBotTrackFields";
 import { GameFormModal } from "@/app/components/games/shared/GameFormModal";
 import { ModalNumberField } from "@/app/components/games/shared/ModalNumberField";
+import { GameModalRichTextField } from "@/app/components/games/shared/GameModalRichTextField";
 import { FieldLabel } from "@/app/components/shared/FieldLabel";
 import { ImageUploadDropzone } from "@/app/components/shared/ImageUploadDropzone";
 import {
   SelectDropdown,
   type SelectDropdownOption,
 } from "@/app/components/shared/SelectDropdown";
-import { TextArea } from "@/app/components/shared/TextArea";
 import { TextField } from "@/app/components/shared/TextField";
 import { botOpenEndedStatLabel } from "@/app/lib/botFieldLabels";
 import {
@@ -122,6 +122,7 @@ function CreateUniqueBotModalBody({
   const [description, setDescription] = useState("");
   const [usage, setUsage] = useState("");
   const [notes, setNotes] = useState("");
+  const [richTextSyncKey, setRichTextSyncKey] = useState(0);
   const [actions, setActions] = useState<BotAction[] | null>([]);
   const [additionalActions, setAdditionalActions] = useState<
     BotAction[] | null
@@ -185,6 +186,7 @@ function CreateUniqueBotModalBody({
         setDescription(bot.descriptionOverride ?? "");
         setUsage(bot.usageOverride ?? "");
         setNotes(bot.notesOverride ?? "");
+        setRichTextSyncKey((key) => key + 1);
         setActions(
           bot.sourceType === "STANDALONE"
             ? (bot.actionsOverride ?? [])
@@ -515,36 +517,30 @@ function CreateUniqueBotModalBody({
           setCombat((current) => ({ ...current, [key]: value }))
         }
       />
-      <div>
-        <FieldLabel id="unique-bot-description" label="Description" />
-        <TextArea
-          id="unique-bot-description"
-          variant="dark"
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          disabled={busy}
-        />
-      </div>
-      <div>
-        <FieldLabel id="unique-bot-usage" label="Usage" />
-        <TextArea
-          id="unique-bot-usage"
-          variant="dark"
-          value={usage}
-          onChange={(event) => setUsage(event.target.value)}
-          disabled={busy}
-        />
-      </div>
-      <div>
-        <FieldLabel id="unique-bot-notes" label="Notes" />
-        <TextArea
-          id="unique-bot-notes"
-          variant="dark"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          disabled={busy}
-        />
-      </div>
+      <GameModalRichTextField
+        id="unique-bot-description"
+        label="Description"
+        value={description}
+        onChange={setDescription}
+        disabled={busy}
+        syncKey={richTextSyncKey}
+      />
+      <GameModalRichTextField
+        id="unique-bot-usage"
+        label="Usage"
+        value={usage}
+        onChange={setUsage}
+        disabled={busy}
+        syncKey={richTextSyncKey}
+      />
+      <GameModalRichTextField
+        id="unique-bot-notes"
+        label="Notes"
+        value={notes}
+        onChange={setNotes}
+        disabled={busy}
+        syncKey={richTextSyncKey}
+      />
       <ImageUploadDropzone
         id="unique-bot-image"
         label={isStandalone ? "Image" : "Image override"}

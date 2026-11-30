@@ -1,8 +1,10 @@
 "use client";
 
 import { ModalShell } from "@/app/components/shared/ModalShell";
+import { RemoteAvatar } from "@/app/components/shared/RemoteAvatar";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
 import type { GameDetail } from "@/app/lib/types/game";
+import { useImageUrls } from "@/hooks/use-image-urls";
 import { useEffect, useMemo, useState } from "react";
 export interface InitiativeOrderModalProps {
   isOpen: boolean;
@@ -40,7 +42,18 @@ export function InitiativeOrderModal({
   }, [isOpen, gameDetails, initialGameId]);
 
   const selectedGame = gameDetails.find((g) => g.id === selectedGameId);
-  const order = selectedGame?.initiativeOrder ?? [];
+  const initiativeOrder = selectedGame?.initiativeOrder;
+  const order = initiativeOrder ?? [];
+  const portraitEntries = useMemo(
+    () =>
+      (initiativeOrder ?? []).flatMap((entry) =>
+        entry.imageKey === undefined
+          ? []
+          : [{ id: entry.combatantId, imageKey: entry.imageKey }]
+      ),
+    [initiativeOrder]
+  );
+  const imageUrls = useImageUrls(portraitEntries);
 
   const dropdownOptions = useMemo(
     () =>
@@ -94,27 +107,39 @@ export function InitiativeOrderModal({
                 No initiative recorded for this game (or the GM cleared it).
               </li>
             ) : (
-              order.map((entry, index) => (
-                <li
-                  key={`${entry.combatantType}:${entry.combatantId}-${index}`}
-                  className="flex items-baseline justify-between gap-2 px-3 py-2.5 text-sm text-white"
-                >
-                  <span className="shrink-0 font-medium tabular-nums text-white/90">
-                    {index + 1}.
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-left">
-                    {entry.displayName ?? "Combatant"}{" "}
-                    {entry?.displaySurname ? (
-                      <span className="text-white/80">
-                        {entry.displaySurname}
-                      </span>
+              order.map((entry, index) => {
+                const label = entry.displayName ?? "Combatant";
+                return (
+                  <li
+                    key={`${entry.combatantType}:${entry.combatantId}-${index}`}
+                    className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm text-white"
+                  >
+                    <span className="shrink-0 font-medium tabular-nums text-white/90">
+                      {index + 1}.
+                    </span>
+                    {entry.imageKey !== undefined ? (
+                      <RemoteAvatar
+                        imageKey={entry.imageKey}
+                        imageUrl={imageUrls[entry.combatantId]}
+                        alt={label}
+                        size={32}
+                        className="h-8 w-8"
+                      />
                     ) : null}
-                  </span>
-                  <span className="shrink-0 tabular-nums text-white/90">
-                    {entry.totalInitiative}
-                  </span>
-                </li>
-              ))
+                    <span className="min-w-0 flex-1 truncate text-left">
+                      {label}{" "}
+                      {entry.displaySurname ? (
+                        <span className="text-white/80">
+                          {entry.displaySurname}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-white/90">
+                      {entry.totalInitiative}
+                    </span>
+                  </li>
+                );
+              })
             )}
           </ul>
         </>

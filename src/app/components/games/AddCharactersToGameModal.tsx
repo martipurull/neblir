@@ -10,6 +10,7 @@ import type { GameCharactersAddResult } from "@/app/lib/types/game";
 import { useCharacters } from "@/hooks/use-characters";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import { addCharactersToGame } from "@/lib/api/game";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
 
 type SelectedCharacterConfig = {
@@ -268,7 +269,8 @@ export function AddCharactersToGameModal({
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{name}</p>
                         <p className="mt-0.5 text-xs text-white/75">
-                          Level {c.level} • {c.paths.join(", ")}
+                          Level {c.level} •{" "}
+                          {c.paths.map(formatStoredToken).join(", ")}
                           {isLinked ? " • Already linked" : ""}
                         </p>
                         {checked && !isLinked ? (

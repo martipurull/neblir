@@ -8,6 +8,7 @@ import {
   ResourceBrowseGrid,
   ResourceBrowseGridItem,
 } from "@/app/components/shared/ResourceBrowseGrid";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { getCataloguePaths } from "@/lib/api/paths";
 import Link from "next/link";
 import useSWR from "swr";
@@ -55,7 +56,7 @@ export function SuperAdminBrowsePathsClient() {
             <ResourceBrowseGridItem key={path.id}>
               <ResourceGridCard
                 href={`/home/super-admin/paths/${path.id}/edit`}
-                title={String(path.name)}
+                title={formatStoredToken(String(path.name))}
                 richBody={path.description}
               />
             </ResourceBrowseGridItem>

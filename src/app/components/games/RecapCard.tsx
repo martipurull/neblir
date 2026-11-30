@@ -1,5 +1,6 @@
 import { Button } from "@/app/components/shared/Button";
 import { FileKindThumbnail } from "@/app/components/shared/FileKindThumbnail";
+import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import type { GameRecap } from "@/app/lib/types/recap";
 
 type RecapCardProps = {
@@ -40,7 +41,10 @@ export function RecapCard({
           {new Date(recap.createdAt).toLocaleDateString()} • {recap.fileName}
         </p>
         {recap.summary ? (
-          <p className="mt-1 text-xs text-black/80">{recap.summary}</p>
+          <StoredRichTextHtml
+            content={recap.summary}
+            className="mt-1 text-xs text-black/80"
+          />
         ) : null}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button

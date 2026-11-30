@@ -202,7 +202,7 @@ export function CharacterDetailView({
         diceLocked
       ),
       getCombatSection(character, {
-        onClearReactions: reactionTracking.clearReactions,
+        onRefundReaction: reactionTracking.refundReaction,
         usedReactions: sheetReadOnly ? 0 : reactionTracking.usedReactions,
         initiative: {
           gameDetails: initiativeGameDetails,
@@ -283,7 +283,7 @@ export function CharacterDetailView({
     handleDiceSelect,
     handleSingleAttributeRoll,
     mutateAction,
-    reactionTracking.clearReactions,
+    reactionTracking.refundReaction,
     reactionTracking.usedReactions,
     initiativeGameDetails,
     initiativeGamesLoading,

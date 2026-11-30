@@ -63,4 +63,33 @@ describe("service worker same-origin API timeout", () => {
     expect(networkTimeoutSeconds(catalogueSync)).toBe(0);
     expect(networkTimeoutSeconds(otherApi)).toBe(10);
   });
+
+  it("does not fall back to a cached game detail or enemy instance", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.resetModules();
+    const { defaultCache } = await import("@serwist/turbopack/worker");
+    const { neblirRuntimeCaching } =
+      await import("@/app/lib/neblirServiceWorkerCaching");
+    const routes = neblirRuntimeCaching(defaultCache);
+
+    const gameDetail = firstMatchingHandler(
+      routes,
+      "https://www.neblir.com/api/games/g-1",
+      "GET"
+    );
+    const enemyInstance = firstMatchingHandler(
+      routes,
+      "https://www.neblir.com/api/games/g-1/enemy-instances/ei-1",
+      "GET"
+    );
+    const gameList = firstMatchingHandler(
+      routes,
+      "https://www.neblir.com/api/games",
+      "GET"
+    );
+
+    expect(networkTimeoutSeconds(gameDetail)).toBe(0);
+    expect(networkTimeoutSeconds(enemyInstance)).toBe(0);
+    expect(networkTimeoutSeconds(gameList)).toBe(3);
+  });
 });

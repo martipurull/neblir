@@ -8,6 +8,7 @@ import {
   type LevelUpAttributePath,
   type LevelUpGeneralSkill,
 } from "@/lib/api/character";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
 import { getInnateAttributeValueForPath } from "./character-helpers";
 import {
@@ -290,7 +291,7 @@ export function useCharacterLevelUp(id: string, character: CharacterDetail) {
     () =>
       paths.map((p) => ({
         value: p.id,
-        label: p.name.replace(/_/g, " "),
+        label: formatStoredToken(p.name),
       })),
     [paths]
   );

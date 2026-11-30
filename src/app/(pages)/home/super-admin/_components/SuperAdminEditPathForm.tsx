@@ -5,6 +5,7 @@ import { ErrorState } from "@/app/components/shared/ErrorState";
 import { InfoCard } from "@/app/components/shared/InfoCard";
 import { LoadingState } from "@/app/components/shared/LoadingState";
 import { RichTextField } from "@/app/components/shared/RichTextField";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import {
   pathCatalogueUpdateSchema,
   type PathCreate,
@@ -99,7 +100,11 @@ export function SuperAdminEditPathForm({ pathId }: { pathId: string }) {
 
   return (
     <SuperAdminSectionShell
-      title={data ? `Edit path: ${String(data.name)}` : "Edit path"}
+      title={
+        data
+          ? `Edit path: ${formatStoredToken(String(data.name))}`
+          : "Edit path"
+      }
       description="Path name (enum) cannot be changed here. Update description and base feature text."
     >
       <SuperAdminCatalogueDomainNav domain="paths" active="browse" />
@@ -124,7 +129,7 @@ export function SuperAdminEditPathForm({ pathId }: { pathId: string }) {
         <form onSubmit={(e) => void onSubmit(e)} className="mt-4">
           <p className="mb-6 text-sm text-black/75">
             <span className="font-semibold text-black">Path name:</span>{" "}
-            {String(data.name)}
+            {formatStoredToken(String(data.name))}
           </p>
 
           <div className="mb-6">

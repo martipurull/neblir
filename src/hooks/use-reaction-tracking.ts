@@ -1,12 +1,13 @@
 "use client";
 
+import { capReactionsRemaining, refundOneReaction } from "@/app/lib/reactions";
 import type { CharacterDetail } from "@/app/lib/types/character";
 import { updateCharacterCombatInfo } from "@/lib/api/character";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import type { KeyedMutator } from "swr";
 
 /**
- * Optimistic reaction spend/reset persisted via PATCH combat-info.
+ * Optimistic Reaction spend and one-step refund, persisted via PATCH combat-info.
  * Display still uses "used" dots (max - remaining) for the existing UI.
  */
 export function useReactionTracking(
@@ -29,7 +30,10 @@ export function useReactionTracking(
       if (!cur?.combatInformation || !cur.id) return;
       const capped = Math.max(
         0,
-        Math.min(nextRemaining, cur.combatInformation.reactionsPerRound)
+        capReactionsRemaining(
+          nextRemaining,
+          cur.combatInformation.reactionsPerRound
+        )
       );
       const nextCharacter: CharacterDetail = {
         ...cur,
@@ -61,10 +65,13 @@ export function useReactionTracking(
     void persistRemaining(currentRemaining - 1);
   }, [persistRemaining]);
 
-  const clearReactions = useCallback(() => {
+  const refundReaction = useCallback(() => {
     const cur = characterRef.current;
     if (!cur?.combatInformation) return;
-    void persistRemaining(cur.combatInformation.reactionsPerRound);
+    const { reactionsRemaining, reactionsPerRound } = cur.combatInformation;
+    const next = refundOneReaction(reactionsRemaining, reactionsPerRound);
+    if (next === reactionsRemaining) return;
+    void persistRemaining(next);
   }, [persistRemaining]);
 
   const isDisabled = usedReactions >= maxReactions;
@@ -72,7 +79,7 @@ export function useReactionTracking(
   return {
     usedReactions,
     useReaction,
-    clearReactions,
+    refundReaction,
     isDisabled,
   };
 }

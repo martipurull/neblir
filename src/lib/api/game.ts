@@ -152,6 +152,7 @@ export async function getGameById(
   const response = await fetch(`/api/games/${encodeURIComponent(id)}`, {
     method: "GET",
     headers: { "Content-Type": "application/json" },
+    cache: "no-store",
     signal,
   });
 

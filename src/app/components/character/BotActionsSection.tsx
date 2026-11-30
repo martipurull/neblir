@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/app/components/shared/Button";
+import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import { botRollBlockedMessage } from "@/app/lib/botAttributeRoll";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { BOT_UPGRADE_LABELS } from "@/app/lib/botTracks";
 import type { BotHolding } from "@/app/lib/types/bot";
 import type { BotActionRoll } from "@/app/lib/types/botAction";
@@ -20,7 +22,7 @@ function actionSummary(action: BotActionRoll): string {
   const damage =
     action.damage == null
       ? ""
-      : ` · ${action.damage.pool}d${action.damage.diceType} ${action.damage.damageType}`;
+      : ` · ${action.damage.pool}d${action.damage.diceType} ${formatStoredToken(action.damage.damageType)}`;
   return `${action.toHitPool} to-hit dice${attribute}${damage}`;
 }
 
@@ -68,9 +70,10 @@ function ActionList({
                 </div>
               )}
               {action.notes ? (
-                <p className="mt-1 px-1 text-xs text-white/55">
-                  {action.notes}
-                </p>
+                <StoredRichTextHtml
+                  content={action.notes}
+                  className="mt-1 px-1 text-xs text-white/55"
+                />
               ) : null}
             </li>
           ))}

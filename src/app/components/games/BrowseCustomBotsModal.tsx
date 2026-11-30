@@ -2,9 +2,11 @@
 
 import { CreateCustomBotModal } from "@/app/components/games/CreateCustomBotModal";
 import type { CataloguePromotionSuccess } from "@/lib/api/cataloguePromotions";
+import { BotStoredProse } from "@/app/components/games/BotStoredProse";
 import { Button } from "@/app/components/shared/Button";
 import { ModalShell } from "@/app/components/shared/ModalShell";
 import { TextField } from "@/app/components/shared/TextField";
+import { richTextSearchText } from "@/app/lib/tiptap/richTextPlainTextPreview";
 import type { CustomBotResponse } from "@/app/lib/types/bot";
 import { useBrowseCustomTemplates } from "@/hooks/use-browse-custom-templates";
 import { fetchGameCustomBots } from "@/lib/api/customBots";
@@ -18,11 +20,6 @@ type BrowseCustomBotsModalProps = {
   onSuccess?: () => void;
   onPromoted?: (result: CataloguePromotionSuccess) => void;
 };
-
-function displayText(value: string | null | undefined): string {
-  const trimmed = value?.trim() ?? "";
-  return trimmed.length > 0 ? trimmed : "—";
-}
 
 export function BrowseCustomBotsModal(props: BrowseCustomBotsModalProps) {
   if (!props.isOpen) return null;
@@ -58,7 +55,11 @@ function BrowseCustomBotsModalContent({
     );
     if (!query) return sorted;
     return sorted.filter((bot) =>
-      [bot.name, bot.description ?? "", bot.usage ?? ""]
+      [
+        bot.name,
+        richTextSearchText(bot.description),
+        richTextSearchText(bot.usage),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query)
@@ -189,15 +190,18 @@ function CustomBotDetail({ bot }: { bot: CustomBotResponse }) {
             : " · Members may not mint"}
         </p>
       </div>
-      <p className="whitespace-pre-wrap text-sm text-white/85">
-        {displayText(bot.description)}
-      </p>
-      <p className="whitespace-pre-wrap text-xs text-white/70">
-        Usage: {displayText(bot.usage)}
-      </p>
-      <p className="whitespace-pre-wrap text-xs text-white/70">
-        Notes: {displayText(bot.notes)}
-      </p>
+      <BotStoredProse
+        content={bot.description}
+        className="text-sm text-white/85"
+      />
+      <div>
+        <p className="text-xs text-white/70">Usage</p>
+        <BotStoredProse content={bot.usage} className="text-xs text-white/70" />
+      </div>
+      <div>
+        <p className="text-xs text-white/70">Notes</p>
+        <BotStoredProse content={bot.notes} className="text-xs text-white/70" />
+      </div>
     </div>
   );
 }

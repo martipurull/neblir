@@ -16,7 +16,7 @@ import { mapPrismaCustomVehicleToApi, mapPrismaVehicleToApi } from "./vehicle";
 type UniqueVehicleRow = {
   id: string;
   ownerUserId: string;
-  gameId: string;
+  gameId: string | null;
   sourceType: VehicleSourceType;
   vehicleId: string | null;
   nameOverride: string | null;

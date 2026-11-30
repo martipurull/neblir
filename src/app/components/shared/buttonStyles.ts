@@ -437,6 +437,10 @@ const lightReferenceDisclosure =
 /** Layout helper for Next.js `Link` styled as {@link modalActionBlock}. */
 export const linkAsModalActionBlockClassName = "block w-full text-center";
 
+/** Layout helper for Next.js `Link` styled as a compact inline button. */
+export const linkAsInlineButtonClassName =
+  "inline-flex shrink-0 items-center justify-center text-center";
+
 /** Stretch + wrap labels in the GM NPC card action row so the three actions share a cell. */
 export const gmNpcCardActionClassName =
   "inline-flex h-full min-h-11 min-w-0 w-full items-center justify-center whitespace-normal text-center";

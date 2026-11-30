@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/app/components/shared/Button";
+import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import { ModalShell } from "@/app/components/shared/ModalShell";
 import { PrivateRollCheckbox } from "@/app/components/shared/PrivateRollCheckbox";
 import {
@@ -9,6 +10,7 @@ import {
   isBotAttributeSuccess,
 } from "@/app/lib/botAttributeRoll";
 import { sortDiceResultsHighToLow } from "@/app/lib/diceResults";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { rollDie } from "@/app/lib/general-dice";
 import type { RollPrivacyOptions } from "@/app/lib/roll-privacy";
 import { BOT_UPGRADE_LABELS } from "@/app/lib/botTracks";
@@ -170,7 +172,10 @@ export function BotActionRollModal({
           <p className="text-sm text-white/70">{request.itemName}</p>
         ) : null}
         {action.description ? (
-          <p className="text-sm text-white/80">{action.description}</p>
+          <StoredRichTextHtml
+            content={action.description}
+            className="text-sm text-white/80"
+          />
         ) : null}
         <p className="text-sm text-white/90">
           To hit: {action.toHitPool} dice
@@ -179,7 +184,7 @@ export function BotActionRollModal({
         {action.damage != null ? (
           <p className="text-sm text-white/90">
             Damage: {action.damage.pool}d{action.damage.diceType}{" "}
-            {action.damage.damageType}
+            {formatStoredToken(action.damage.damageType)}
             {action.damage.attribute != null
               ? ` (${BOT_UPGRADE_LABELS[action.damage.attribute]})`
               : ""}

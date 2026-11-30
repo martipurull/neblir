@@ -3,6 +3,7 @@ import { ExpandableClamp } from "@/app/components/shared/ExpandableClamp";
 import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import { Button } from "@/app/components/shared/Button";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { FEATURE_SLOT_INDEXES } from "./constants";
 import type {
   FeatureChoiceMode,
@@ -73,7 +74,7 @@ export function LevelUpPathFeaturesStep({
       {selectedPathInfo && (
         <div className="rounded border border-black/20 bg-black/5 p-2 text-sm">
           <p className="font-medium">
-            Selected path: {selectedPathInfo.name.replace(/_/g, " ")}
+            Selected path: {formatStoredToken(selectedPathInfo.name)}
           </p>
           <p className="font-medium text-black">Base feature</p>
           <StoredRichTextHtml
@@ -106,7 +107,7 @@ export function LevelUpPathFeaturesStep({
                 }
               >
                 <p className="font-semibold text-black">
-                  {path.name.replace(/_/g, " ")}
+                  {formatStoredToken(path.name)}
                 </p>
                 <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-black/55">
                   Base feature

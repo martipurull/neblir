@@ -5,6 +5,10 @@ import { ImageLoadingSkeleton } from "@/app/components/shared/ImageLoadingSkelet
 import { ModalShell } from "@/app/components/shared/ModalShell";
 import { SignedRemoteImage } from "@/app/components/shared/SignedRemoteImage";
 import { TextField } from "@/app/components/shared/TextField";
+import {
+  richTextSearchText,
+  richTextToPlainTextPreview,
+} from "@/app/lib/tiptap/richTextPlainTextPreview";
 import type { CharacterDetail } from "@/app/lib/types/character";
 import type { BotAccessType } from "@/app/lib/types/bot";
 import { useImageUrls } from "@/hooks/use-image-urls";
@@ -150,7 +154,12 @@ function AddBotToCharacterModalBody({
     const query = search.trim().toLowerCase();
     const rows = query
       ? bots.filter((bot) =>
-          [bot.name, bot.description ?? "", bot.usage ?? "", bot.gameName ?? ""]
+          [
+            bot.name,
+            richTextSearchText(bot.description),
+            richTextSearchText(bot.usage),
+            bot.gameName ?? "",
+          ]
             .join(" ")
             .toLowerCase()
             .includes(query)
@@ -229,6 +238,9 @@ function AddBotToCharacterModalBody({
                     : bot.accessType === "GAME_MASTER"
                       ? "GM"
                       : null;
+                const descriptionPreview = richTextToPlainTextPreview(
+                  bot.description
+                );
                 return (
                   <li key={bot.key}>
                     <div className="flex items-start gap-3 rounded-md border border-white/20 bg-white/5 p-3">
@@ -263,9 +275,9 @@ function AddBotToCharacterModalBody({
                             ? ` · ${bot.confCost} CONF`
                             : ""}
                         </p>
-                        {bot.description ? (
+                        {descriptionPreview ? (
                           <p className="mt-1 line-clamp-2 text-xs text-white/55">
-                            {bot.description}
+                            {descriptionPreview}
                           </p>
                         ) : null}
                       </div>

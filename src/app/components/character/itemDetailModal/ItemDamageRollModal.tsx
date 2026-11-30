@@ -3,6 +3,7 @@
 import { ModalShell } from "@/app/components/shared/ModalShell";
 import { Button } from "@/app/components/shared/Button";
 import { PrivateRollCheckbox } from "@/app/components/shared/PrivateRollCheckbox";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { sortDiceResultsHighToLow } from "@/app/lib/diceResults";
 import { emitRollEvent } from "@/app/lib/roll-event-client";
 import type { RollPrivacyOptions } from "@/app/lib/roll-privacy";
@@ -145,7 +146,7 @@ export function ItemDamageRollModal({
         )}
         <p className="text-xs text-white/60">
           {damage.damageType?.length
-            ? `${damage.damageType.join(", ")}.`
+            ? `${damage.damageType.map(formatStoredToken).join(", ")}.`
             : "Damage."}
         </p>
       </div>

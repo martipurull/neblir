@@ -23,3 +23,8 @@ export function richTextToPlainTextPreview(
   const text = stripHtmlToPlainText(html);
   return text || null;
 }
+
+/** Plain text for a search haystack. Blank stored prose is an empty string. */
+export function richTextSearchText(content: string | null | undefined): string {
+  return richTextToPlainTextPreview(content) ?? "";
+}

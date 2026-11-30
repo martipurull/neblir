@@ -1,5 +1,15 @@
 import { prisma } from "./client";
 
+export async function listCharacterGameIds(
+  characterId: string
+): Promise<string[]> {
+  const rows = await prisma.gameCharacter.findMany({
+    where: { characterId },
+    select: { gameId: true },
+  });
+  return rows.map((row) => row.gameId);
+}
+
 export async function characterIsInGame(
   gameId: string,
   characterId: string
@@ -8,6 +18,19 @@ export async function characterIsInGame(
     where: { gameId, characterId },
   });
   return !!gc;
+}
+
+/** Both characters are in the game. A record with no game matches neither character. */
+export async function bothCharactersAreInGame(
+  gameId: string | null,
+  fromCharacterId: string,
+  toCharacterId: string
+): Promise<[boolean, boolean]> {
+  if (gameId == null) return [false, false];
+  return Promise.all([
+    characterIsInGame(gameId, fromCharacterId),
+    characterIsInGame(gameId, toCharacterId),
+  ]);
 }
 
 /** Whether a linked character is visible to non-owner players (`isPublic !== false`). */
@@ -97,6 +120,24 @@ export async function userHasPlayControlInGame(
     select: { id: true },
   });
   return grant != null;
+}
+
+/**
+ * Owner sheet, or the game-scoped sheet (GM of a linked game, or the play-grant holder).
+ */
+export async function userCanOpenCharacterSheet(
+  characterId: string,
+  userId: string
+): Promise<boolean> {
+  if (await userOwnsCharacter(characterId, userId)) return true;
+  const link = await prisma.gameCharacter.findFirst({
+    where: {
+      characterId,
+      OR: [{ game: { gameMaster: userId } }, { playGrantUserId: userId }],
+    },
+    select: { id: true },
+  });
+  return link != null;
 }
 
 /**

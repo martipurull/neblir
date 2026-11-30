@@ -106,6 +106,80 @@ describe("POST /api/unique-bots", () => {
     expect(getCustomBotMock).not.toHaveBeenCalled();
   });
 
+  it("stores a standalone unique bot's prose HTML unchanged and a blank note as blank", async () => {
+    const description = "<p>A hauler frame.</p>";
+    const usage = "<p>Follows the holder.</p>";
+    const notes = "<p>Loud hydraulics.</p>";
+    const actionDescription = "<p>Scan the lane.</p>";
+    const actionNotes = "<p>Stay quiet.</p>";
+    const { POST } = await import("@/app/api/unique-bots/route");
+
+    const saved = await invokeRoute(
+      POST,
+      makeAuthedRequest(
+        {
+          gameId: "game-1",
+          sourceType: "STANDALONE",
+          nameOverride: "Mule",
+          maxHpOverride: 8,
+          descriptionOverride: description,
+          usageOverride: usage,
+          notesOverride: notes,
+          actionsOverride: [
+            {
+              name: "Scan",
+              description: actionDescription,
+              notes: actionNotes,
+              numberOfDice: 1,
+              attribute: null,
+              damage: null,
+            },
+          ],
+        },
+        "gm-1"
+      )
+    );
+    expect(saved.status).toBe(201);
+    await expect(saved.json()).resolves.toEqual({ id: "ub-1" });
+    expect(createUniqueBotMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        descriptionOverride: description,
+        usageOverride: usage,
+        notesOverride: notes,
+        actionsOverride: [
+          expect.objectContaining({
+            description: actionDescription,
+            notes: actionNotes,
+          }),
+        ],
+      })
+    );
+
+    const blank = await invokeRoute(
+      POST,
+      makeAuthedRequest(
+        {
+          gameId: "game-1",
+          sourceType: "STANDALONE",
+          nameOverride: "Mule",
+          maxHpOverride: 8,
+          descriptionOverride: "",
+          usageOverride: "",
+          notesOverride: "",
+        },
+        "gm-1"
+      )
+    );
+    expect(blank.status).toBe(201);
+    expect(createUniqueBotMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        descriptionOverride: null,
+        usageOverride: null,
+        notesOverride: null,
+      })
+    );
+  });
+
   it("mints a unique bot from an Official bot", async () => {
     getBotMock.mockResolvedValue({ id: "bot-1", name: "Loader", maxHp: 12 });
     const { POST } = await import("@/app/api/unique-bots/route");

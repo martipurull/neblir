@@ -51,8 +51,12 @@ import { SuperAdminCatalogueDomainNav } from "./SuperAdminCatalogueDomainNav";
 import { SuperAdminCatalogueImageBlock } from "./SuperAdminCatalogueImageBlock";
 import { SuperAdminSectionShell } from "./SuperAdminSectionShell";
 import { BotActionListEditor } from "@/app/components/character/BotActionListEditor";
+import { optionalStoredRichHtml } from "@/app/lib/tiptap/richText";
 import type { BotAction } from "@/app/lib/types/botAction";
-import { SuperAdminLabeledField } from "./superAdminFormPrimitives";
+import {
+  SuperAdminLabeledField,
+  SuperAdminRichTextField,
+} from "./superAdminFormPrimitives";
 
 type BotFormValues = {
   accessType: BotAccessType;
@@ -224,14 +228,19 @@ function SuperAdminBotFormFields({
 
   const onSubmit = form.handleSubmit(async (values) => {
     setStatus(null);
+    const description = optionalStoredRichHtml(values.description);
+    if (!description) {
+      setStatus("Description is required.");
+      return;
+    }
     const payload = {
       accessType: values.accessType,
       name: values.name.trim(),
       imageKey: optionalPlainText(imageKeyRef.current),
-      description: values.description.trim(),
+      description,
       confCost: values.confCost,
-      usage: optionalPlainText(values.usage),
-      notes: optionalPlainText(values.notes),
+      usage: optionalStoredRichHtml(values.usage) ?? null,
+      notes: optionalStoredRichHtml(values.notes) ?? null,
       maxHp: values.maxHp,
       maxCargoWeightKg: values.maxCargoWeightKg ?? null,
       maxInstalledItems: values.maxInstalledItems ?? null,
@@ -458,26 +467,26 @@ function SuperAdminBotFormFields({
               previewAlt={previewAlt}
             />
 
-            <SuperAdminLabeledField
+            <SuperAdminRichTextField
               id="bot-description"
-              label="Description"
-              register={form.register}
               name="description"
-              rows={4}
+              label="Description"
+              control={form.control}
+              disabled={submitting}
             />
-            <SuperAdminLabeledField
+            <SuperAdminRichTextField
               id="bot-usage"
-              label="Usage (optional)"
-              register={form.register}
               name="usage"
-              rows={3}
+              label="Usage (optional)"
+              control={form.control}
+              disabled={submitting}
             />
-            <SuperAdminLabeledField
+            <SuperAdminRichTextField
               id="bot-notes"
-              label="Notes (optional)"
-              register={form.register}
               name="notes"
-              rows={3}
+              label="Notes (optional)"
+              control={form.control}
+              disabled={submitting}
             />
             <BotActionListEditor
               idPrefix="official-bot-actions"

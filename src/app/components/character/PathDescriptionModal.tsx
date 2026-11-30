@@ -2,6 +2,7 @@
 
 import { Button } from "@/app/components/shared/Button";
 import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type { Path } from "@/app/lib/types/path";
 export interface PathDescriptionModalProps {
   path: Path;
@@ -27,7 +28,7 @@ export function PathDescriptionModal({
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-black/20 px-4 pb-3 pt-4 sm:px-5 sm:pb-4 sm:pt-5">
           <h2 id={titleId} className="text-base font-semibold text-paleBlue">
-            {String(path.name)}
+            {formatStoredToken(String(path.name))}
           </h2>
           <Button
             type="button"

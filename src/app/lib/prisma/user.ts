@@ -1,5 +1,6 @@
 import { prisma } from "./client";
 import type { Prisma } from "@prisma/client";
+import { clearFavouriteWeaponPointers } from "./soldierFavouriteWeapon";
 
 export async function createUser(data: Prisma.UserCreateInput) {
   return prisma.user.create({ data });
@@ -35,6 +36,15 @@ export async function deleteUser(id: string) {
       await tx.gameCharacter.deleteMany({
         where: { gameId: { in: ownedGameIds } },
       });
+      const customItems = await tx.customItem.findMany({
+        where: { gameId: { in: ownedGameIds } },
+        select: { id: true },
+      });
+      await clearFavouriteWeaponPointers(
+        "CUSTOM_ITEM",
+        customItems.map((item) => item.id),
+        tx
+      );
       await tx.customItem.deleteMany({
         where: { gameId: { in: ownedGameIds } },
       });

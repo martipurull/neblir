@@ -7,6 +7,7 @@ import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import { Button } from "@/app/components/shared/Button";
 import { NumberField } from "@/app/components/shared/NumberField";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 
@@ -212,7 +213,7 @@ export function PathAndFeaturesStep({
     () =>
       paths.map((p) => ({
         value: p.id,
-        label: p.name.replace(/_/g, " "),
+        label: formatStoredToken(p.name),
       })),
     [paths]
   );

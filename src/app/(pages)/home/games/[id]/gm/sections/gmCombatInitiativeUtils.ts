@@ -25,19 +25,11 @@ export function buildEnemyById(
 }
 
 export function buildInitiativeImageEntries(
-  initiativeOrder: InitiativeEntry[],
-  characterById: Map<string, GameCharacterRow["character"]>,
-  enemyById: Map<string, EnemyInstanceRow>
+  initiativeOrder: InitiativeEntry[]
 ): Array<{ id: string; imageKey: string | null }> {
-  return initiativeOrder.flatMap((entry) => {
-    if (entry.combatantType === "CHARACTER") {
-      const character = characterById.get(entry.combatantId);
-      if (!character) return [];
-      return [{ id: character.id, imageKey: character.avatarKey ?? null }];
-    }
-
-    const enemy = enemyById.get(entry.combatantId);
-    if (!enemy) return [];
-    return [{ id: enemy.id, imageKey: enemy.imageKey ?? null }];
-  });
+  return initiativeOrder.flatMap((entry) =>
+    entry.imageKey === undefined
+      ? []
+      : [{ id: entry.combatantId, imageKey: entry.imageKey }]
+  );
 }

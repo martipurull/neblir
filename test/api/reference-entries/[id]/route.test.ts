@@ -316,6 +316,45 @@ describe("/api/reference-entries/[id] route handlers", () => {
       );
     });
 
+    it("returns a lore summary's saved HTML unchanged and stores a blank summary blank", async () => {
+      const summary = "<p>The vault fell before dawn.</p>";
+      getReferenceEntryMock.mockResolvedValue({
+        id: "r-1",
+        gameId: "game-1",
+        category: "CAMPAIGN_LORE",
+        access: "PLAYER",
+      });
+      getGameMock.mockResolvedValue({ id: "game-1", gameMaster: "gm-1" });
+      updateReferenceEntryMock.mockImplementation(
+        async (_id: string, data: Record<string, unknown>) => ({
+          id: "r-1",
+          gameId: "game-1",
+          ...data,
+        })
+      );
+      const { PATCH } = await import("@/app/api/reference-entries/[id]/route");
+
+      const saved = await invokeRoute(
+        PATCH,
+        makeAuthedRequest({ summary }, "gm-1"),
+        makeParams({ id: "r-1" })
+      );
+      expect(saved.status).toBe(200);
+      await expect(saved.json()).resolves.toMatchObject({ summary });
+      expect(updateReferenceEntryMock).toHaveBeenCalledWith(
+        "r-1",
+        expect.objectContaining({ summary })
+      );
+
+      const blank = await invokeRoute(
+        PATCH,
+        makeAuthedRequest({ summary: null }, "gm-1"),
+        makeParams({ id: "r-1" })
+      );
+      expect(blank.status).toBe(200);
+      await expect(blank.json()).resolves.toMatchObject({ summary: null });
+    });
+
     it("returns 500 when update throws", async () => {
       getReferenceEntryMock.mockResolvedValue(playerEntry);
       updateReferenceEntryMock.mockRejectedValue(new Error("db down"));

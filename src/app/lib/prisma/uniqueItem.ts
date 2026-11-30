@@ -40,7 +40,10 @@ export function buildStandaloneResolvedItem(uniqueItem: UniqueItem) {
 
   return {
     id: uniqueItem.id,
-    type: "GENERAL_ITEM" as const,
+    type:
+      uniqueItem.itemType === "WEAPON"
+        ? ("WEAPON" as const)
+        : ("GENERAL_ITEM" as const),
     accessType: "PLAYER" as const,
     name,
     imageKey: uniqueItem.imageKeyOverride ?? null,

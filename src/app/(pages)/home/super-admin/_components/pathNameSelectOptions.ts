@@ -1,4 +1,5 @@
 import type { SelectDropdownOption } from "@/app/components/shared/SelectDropdown";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { PathName } from "@prisma/client";
 
 const ALL_PATH_NAMES = Object.values(PathName).filter(
@@ -8,7 +9,7 @@ const ALL_PATH_NAMES = Object.values(PathName).filter(
 function pathNameToOption(value: PathName): SelectDropdownOption {
   return {
     value,
-    label: value.replaceAll("_", " "),
+    label: formatStoredToken(value),
   };
 }
 

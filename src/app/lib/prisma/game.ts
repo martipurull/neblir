@@ -1,5 +1,7 @@
+import { loadBotInitiativePortraits } from "@/app/lib/botInitiativePortraits";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./client";
+import { clearFavouriteWeaponPointers } from "./soldierFavouriteWeapon";
 
 export function createGame(data: Prisma.GameCreateInput) {
   return prisma.game.create({ data });
@@ -9,8 +11,8 @@ export function getGame(id: string) {
   return prisma.game.findUnique({ where: { id } });
 }
 
-export function getGameWithDetails(id: string) {
-  return prisma.game.findUnique({
+export async function getGameWithDetails(id: string) {
+  const game = await prisma.game.findUnique({
     where: { id },
     include: {
       users: {
@@ -85,6 +87,11 @@ export function getGameWithDetails(id: string) {
       discordIntegration: true,
     },
   });
+  if (!game) return null;
+  const botInitiativePortraits = await loadBotInitiativePortraits(
+    game.characters.map((row) => row.character.id)
+  );
+  return { ...game, botInitiativePortraits };
 }
 
 export function getUserGames(userId: string) {
@@ -107,7 +114,25 @@ export function updateGame(id: string, data: Prisma.GameUpdateInput) {
   return prisma.game.update({ where: { id }, data });
 }
 
-export function deleteGame(id: string) {
+export async function deleteGame(id: string) {
+  const [customItems, uniqueItems] = await Promise.all([
+    prisma.customItem.findMany({
+      where: { gameId: id },
+      select: { id: true },
+    }),
+    prisma.uniqueItem.findMany({
+      where: { gameId: id },
+      select: { id: true },
+    }),
+  ]);
+  await clearFavouriteWeaponPointers(
+    "CUSTOM_ITEM",
+    customItems.map((item) => item.id)
+  );
+  await clearFavouriteWeaponPointers(
+    "UNIQUE_ITEM",
+    uniqueItems.map((item) => item.id)
+  );
   return prisma.$transaction([
     prisma.gameInvite.deleteMany({ where: { gameId: id } }),
     prisma.gameUser.deleteMany({ where: { gameId: id } }),

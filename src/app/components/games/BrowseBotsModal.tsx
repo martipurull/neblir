@@ -1,9 +1,11 @@
 "use client";
 
+import { BotStoredProse } from "@/app/components/games/BotStoredProse";
 import { Button } from "@/app/components/shared/Button";
 import { ModalShell } from "@/app/components/shared/ModalShell";
 import { SignedRemoteImage } from "@/app/components/shared/SignedRemoteImage";
 import { TextField } from "@/app/components/shared/TextField";
+import { richTextSearchText } from "@/app/lib/tiptap/richTextPlainTextPreview";
 import type { OfficialBot } from "@/app/lib/types/bot";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import { getGameOfficialBots } from "@/lib/api/bots";
@@ -16,11 +18,6 @@ type BrowseBotsModalProps = {
   gameName: string;
   onClose: () => void;
 };
-
-function displayText(value: string | null | undefined): string {
-  const trimmed = value?.trim() ?? "";
-  return trimmed.length > 0 ? trimmed : "—";
-}
 
 export function BrowseBotsModal(props: BrowseBotsModalProps) {
   if (!props.isOpen) return null;
@@ -67,7 +64,11 @@ function BrowseBotsModalContent({
     );
     if (!query) return sorted;
     return sorted.filter((bot) =>
-      [bot.name, bot.description, bot.usage ?? ""]
+      [
+        bot.name,
+        richTextSearchText(bot.description),
+        richTextSearchText(bot.usage),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query)
@@ -185,15 +186,18 @@ function OfficialBotDetail({
           </p>
         </div>
       </div>
-      <p className="whitespace-pre-wrap text-sm text-white/85">
-        {displayText(bot.description)}
-      </p>
-      <p className="whitespace-pre-wrap text-xs text-white/70">
-        Usage: {displayText(bot.usage)}
-      </p>
-      <p className="whitespace-pre-wrap text-xs text-white/70">
-        Notes: {displayText(bot.notes)}
-      </p>
+      <BotStoredProse
+        content={bot.description}
+        className="text-sm text-white/85"
+      />
+      <div>
+        <p className="text-xs text-white/70">Usage</p>
+        <BotStoredProse content={bot.usage} className="text-xs text-white/70" />
+      </div>
+      <div>
+        <p className="text-xs text-white/70">Notes</p>
+        <BotStoredProse content={bot.notes} className="text-xs text-white/70" />
+      </div>
     </div>
   );
 }

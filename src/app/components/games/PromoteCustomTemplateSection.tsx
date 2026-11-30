@@ -11,6 +11,7 @@ import { FieldLabel } from "@/app/components/shared/FieldLabel";
 import { RadioGroup } from "@/app/components/shared/RadioGroup";
 import { TextField } from "@/app/components/shared/TextField";
 import { DAMAGE_TYPES } from "@/app/lib/constants/itemCatalogue";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { serializeEditorToStoredHtml } from "@/app/lib/tiptap/richText";
 import { richTextToPlainTextPreview } from "@/app/lib/tiptap/richTextPlainTextPreview";
 import {
@@ -415,7 +416,7 @@ export function PromoteCustomTemplateSection({
                         }
                         disabled={submitting}
                         tone="inverse"
-                        label={damageType}
+                        label={formatStoredToken(damageType)}
                         className="text-xs"
                       />
                     ))}

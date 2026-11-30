@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/app/components/shared/Button";
 import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import type { Path } from "@/app/lib/types/path";
 export interface PathCardProps {
   path: Path;
@@ -22,11 +23,11 @@ export function PathCard({ path, onOpenDescription, children }: PathCardProps) {
             fullWidth={false}
             onClick={onOpenDescription}
           >
-            {String(path.name)}
+            {formatStoredToken(String(path.name))}
           </Button>
         ) : (
           <span className="text-base font-semibold text-black">
-            {String(path.name)}
+            {formatStoredToken(String(path.name))}
           </span>
         )}
       </div>

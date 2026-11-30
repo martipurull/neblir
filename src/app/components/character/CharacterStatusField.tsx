@@ -9,7 +9,7 @@ import { useState } from "react";
 
 const STATUS_OPTIONS: { value: Status; label: string }[] = [
   { value: "ALIVE", label: "Alive" },
-  { value: "DECEASED", label: "Deceased" },
+  { value: "DECEASED", label: "Dead" },
   { value: "DERANGED", label: "Deranged" },
 ];
 

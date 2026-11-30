@@ -174,6 +174,51 @@ describe("POST /api/games/[id]/recaps", () => {
     expect(s3SendMock).toHaveBeenCalledTimes(1);
   });
 
+  it("returns a recap summary's saved HTML unchanged and stores a blank summary blank", async () => {
+    getGameMock.mockResolvedValue({ gameMaster: "gm-1" });
+    const summary = "<p>The crew opened the red vault.</p>";
+    createGameRecapMock.mockImplementation(
+      async (data: Record<string, unknown>) => ({
+        id: "r-1",
+        ...data,
+      })
+    );
+    const { POST } = await import("@/app/api/games/[id]/recaps/route");
+    const saved = await invokeRoute(
+      POST,
+      makeAuthedRequest(
+        {
+          title: "Session 1",
+          summary,
+          fileKey: "recaps-s1.pdf",
+          fileName: "s1.pdf",
+          fileSizeBytes: 1234,
+        },
+        "gm-1"
+      ),
+      makeParams({ id: "g-1" })
+    );
+    expect(saved.status).toBe(201);
+    await expect(saved.json()).resolves.toMatchObject({ summary });
+
+    const blank = await invokeRoute(
+      POST,
+      makeAuthedRequest(
+        {
+          title: "Session 2",
+          summary: null,
+          fileKey: "recaps-s1.pdf",
+          fileName: "s1.pdf",
+          fileSizeBytes: 1234,
+        },
+        "gm-1"
+      ),
+      makeParams({ id: "g-1" })
+    );
+    expect(blank.status).toBe(201);
+    await expect(blank.json()).resolves.toMatchObject({ summary: null });
+  });
+
   it("creates a recap with a thumbnail key", async () => {
     getGameMock.mockResolvedValue({ gameMaster: "gm-1" });
     createGameRecapMock.mockResolvedValue({

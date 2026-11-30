@@ -243,7 +243,7 @@ export type UniqueVehicleUpdate = z.infer<typeof uniqueVehicleUpdateSchema>;
 const uniqueVehicleRecordSchema = uniqueVehicleMutableBodySchema.extend({
   id: z.string(),
   ownerUserId: z.string(),
-  gameId: z.string(),
+  gameId: z.string().nullable(),
   sourceType: uniqueVehicleTemplateSourceTypeSchema,
   vehicleId: z.string().optional().nullable(),
 });

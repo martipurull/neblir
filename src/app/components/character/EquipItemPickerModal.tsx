@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/app/components/shared/Button";
+import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { getCarriedInventory } from "@/app/lib/constants/inventory";
 import type {
   CharacterDetail,
@@ -42,11 +43,11 @@ function ItemCombatStats({ item }: { item: ResolvedItem }) {
   if (item.attackThrowBonus != null)
     parts.push(`Throw ${fmt(item.attackThrowBonus)}`);
   if ("attackRoll" in item && item.attackRoll?.length) {
-    parts.push(`Roll: ${item.attackRoll.join(", ")}`);
+    parts.push(`Roll: ${item.attackRoll.map(formatStoredToken).join(", ")}`);
   }
   if ("damage" in item && item.damage) {
     parts.push(
-      `${item.damage.numberOfDice}d${item.damage.diceType} ${item.damage.damageType?.join(", ") ?? ""}`
+      `${item.damage.numberOfDice}d${item.damage.diceType} ${item.damage.damageType?.map(formatStoredToken).join(", ") ?? ""}`
     );
   }
   if (item.effectiveRange != null) {
