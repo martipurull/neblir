@@ -1,4 +1,6 @@
 import "./globals.css";
+import { catalogueEnvironmentFrame } from "@/app/lib/catalogueEnvironmentFrame";
+import { getThisCatalogueEnvironment } from "@/app/lib/catalogueSyncEnv";
 import { loadDocumentTheme } from "@/app/lib/loadDocumentTheme";
 import { themeDocumentStyle, themeTokens } from "@/app/lib/theme";
 import type { Metadata, Viewport } from "next";
@@ -39,9 +41,18 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const theme = await loadDocumentTheme();
+  const catalogueEnvironment = getThisCatalogueEnvironment();
+  const frame = catalogueEnvironmentFrame(catalogueEnvironment);
   return (
     <html lang="en" data-theme={theme} style={themeDocumentStyle(theme)}>
-      <body>
+      <body
+        {...(frame && catalogueEnvironment
+          ? { "data-catalogue-environment": catalogueEnvironment }
+          : {})}
+      >
+        {frame ? (
+          <div className="catalogue-environment-frame-name">{frame.label}</div>
+        ) : null}
         <SerwistProvider swUrl="/serwist/sw.js">
           <Providers>{children}</Providers>
         </SerwistProvider>

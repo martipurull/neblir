@@ -180,6 +180,63 @@ html[data-theme="neblir"] body {
   animation: pulse 20s ease-in-out infinite;
 }
 
+body[data-catalogue-environment="development"],
+body[data-catalogue-environment="local"] {
+  position: relative;
+  border-style: solid;
+  border-width: 20px;
+  background-clip: padding-box;
+}
+
+/* Viewport shells are 100vh/100dvh. Inside the 20px border they would
+   overflow the window by 40px, so the bottom edge would sit below the fold. */
+body[data-catalogue-environment="development"] .min-h-screen,
+body[data-catalogue-environment="local"] .min-h-screen {
+  min-height: calc(100vh - 40px);
+}
+
+body[data-catalogue-environment="development"] .h-dvh,
+body[data-catalogue-environment="local"] .h-dvh {
+  height: calc(100dvh - 40px);
+}
+
+body[data-catalogue-environment="development"] {
+  border-color: #aebbc1;
+}
+
+body[data-catalogue-environment="local"] {
+  border-color: #eeaab0;
+}
+
+body[data-catalogue-environment="development"]::before,
+body[data-catalogue-environment="local"]::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inset: -1px;
+  border: 1px solid rgb(var(--theme-text-rgb) / 40%);
+  pointer-events: none;
+}
+
+.catalogue-environment-frame-name {
+  position: absolute;
+  top: -20px;
+  right: -20px;
+  left: -20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  margin: 0;
+  color: #1c1c1f;
+  font-size: 12px;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 html[data-theme="dark"] {
   color-scheme: dark;
 }
