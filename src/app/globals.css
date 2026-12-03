@@ -180,36 +180,25 @@ html[data-theme="neblir"] body {
   animation: pulse 20s ease-in-out infinite;
 }
 
-body[data-catalogue-environment="development"],
-body[data-catalogue-environment="local"] {
+body[data-catalogue-environment] {
+  --catalogue-environment-frame-thickness: 20px;
   position: relative;
-  border-style: solid;
-  border-width: 20px;
+  border: var(--catalogue-environment-frame-thickness) solid
+    var(--catalogue-environment-frame);
   background-clip: padding-box;
 }
 
-/* Viewport shells are 100vh/100dvh. Inside the 20px border they would
-   overflow the window by 40px, so the bottom edge would sit below the fold. */
-body[data-catalogue-environment="development"] .min-h-screen,
-body[data-catalogue-environment="local"] .min-h-screen {
-  min-height: calc(100vh - 40px);
+/* Viewport shells are 100vh/100dvh. Subtract twice the frame thickness so
+   the bottom edge stays on the window. */
+body[data-catalogue-environment] .min-h-screen {
+  min-height: calc(100vh - 2 * var(--catalogue-environment-frame-thickness));
 }
 
-body[data-catalogue-environment="development"] .h-dvh,
-body[data-catalogue-environment="local"] .h-dvh {
-  height: calc(100dvh - 40px);
+body[data-catalogue-environment] .h-dvh {
+  height: calc(100dvh - 2 * var(--catalogue-environment-frame-thickness));
 }
 
-body[data-catalogue-environment="development"] {
-  border-color: #aebbc1;
-}
-
-body[data-catalogue-environment="local"] {
-  border-color: #eeaab0;
-}
-
-body[data-catalogue-environment="development"]::before,
-body[data-catalogue-environment="local"]::before {
+body[data-catalogue-environment]::before {
   content: "";
   position: absolute;
   box-sizing: border-box;
@@ -220,13 +209,13 @@ body[data-catalogue-environment="local"]::before {
 
 .catalogue-environment-frame-name {
   position: absolute;
-  top: -20px;
-  right: -20px;
-  left: -20px;
+  top: calc(-1 * var(--catalogue-environment-frame-thickness));
+  right: calc(-1 * var(--catalogue-environment-frame-thickness));
+  left: calc(-1 * var(--catalogue-environment-frame-thickness));
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 20px;
+  height: var(--catalogue-environment-frame-thickness);
   margin: 0;
   color: #1c1c1f;
   font-size: 12px;

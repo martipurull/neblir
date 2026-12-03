@@ -4,6 +4,7 @@ import { getThisCatalogueEnvironment } from "@/app/lib/catalogueSyncEnv";
 import { loadDocumentTheme } from "@/app/lib/loadDocumentTheme";
 import { themeDocumentStyle, themeTokens } from "@/app/lib/theme";
 import type { Metadata, Viewport } from "next";
+import type { CSSProperties } from "react";
 import { Providers } from "./providers";
 import { SerwistProvider } from "./serwist-provider";
 
@@ -47,7 +48,12 @@ export default async function RootLayout({
     <html lang="en" data-theme={theme} style={themeDocumentStyle(theme)}>
       <body
         {...(frame && catalogueEnvironment
-          ? { "data-catalogue-environment": catalogueEnvironment }
+          ? {
+              "data-catalogue-environment": catalogueEnvironment,
+              style: {
+                "--catalogue-environment-frame": frame.color,
+              } as CSSProperties,
+            }
           : {})}
       >
         {frame ? (
