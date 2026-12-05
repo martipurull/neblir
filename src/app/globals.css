@@ -180,6 +180,52 @@ html[data-theme="neblir"] body {
   animation: pulse 20s ease-in-out infinite;
 }
 
+body[data-catalogue-environment] {
+  --catalogue-environment-frame-thickness: 20px;
+  position: relative;
+  border: var(--catalogue-environment-frame-thickness) solid
+    var(--catalogue-environment-frame);
+  background-clip: padding-box;
+}
+
+/* Viewport shells are 100vh/100dvh. Subtract twice the frame thickness so
+   the bottom edge stays on the window. */
+body[data-catalogue-environment] .min-h-screen {
+  min-height: calc(100vh - 2 * var(--catalogue-environment-frame-thickness));
+}
+
+body[data-catalogue-environment] .h-dvh {
+  height: calc(100dvh - 2 * var(--catalogue-environment-frame-thickness));
+}
+
+body[data-catalogue-environment]::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inset: -1px;
+  border: 1px solid rgb(var(--theme-text-rgb) / 40%);
+  pointer-events: none;
+}
+
+.catalogue-environment-frame-name {
+  position: absolute;
+  top: calc(-1 * var(--catalogue-environment-frame-thickness));
+  right: calc(-1 * var(--catalogue-environment-frame-thickness));
+  left: calc(-1 * var(--catalogue-environment-frame-thickness));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--catalogue-environment-frame-thickness);
+  margin: 0;
+  color: #1c1c1f;
+  font-size: 12px;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 html[data-theme="dark"] {
   color-scheme: dark;
 }
