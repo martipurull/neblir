@@ -2,16 +2,14 @@ import { Button } from "@/app/components/shared/Button";
 import { ModalShell } from "@/app/components/shared/ModalShell";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
 import { TextField } from "@/app/components/shared/TextField";
-import { ARCHIVED_NPC_GROUP, isArchivedNpcGroup } from "@/app/lib/npcList";
+import { NEW_NPC_GROUP_MENU_VALUE, npcGroupMenuRows } from "@/app/lib/npcList";
 import { useCallback, useEffect, useMemo, useState } from "react";
-
-const NEW_GROUP_VALUE = "\u241fnew";
 
 type GmNpcGroupControlProps = {
   characterId: string;
   characterName: string;
   currentGroup: string | null;
-  groupNames: readonly string[];
+  storedGroups: readonly (string | null)[];
   disabled: boolean;
   onSetGroup: (npcGroup: string | null) => void;
 };
@@ -20,7 +18,7 @@ export function GmNpcGroupControl({
   characterId,
   characterName,
   currentGroup,
-  groupNames,
+  storedGroups,
   disabled,
   onSetGroup,
 }: GmNpcGroupControlProps) {
@@ -49,7 +47,7 @@ export function GmNpcGroupControl({
           characterId={characterId}
           characterName={characterName}
           currentGroup={currentGroup}
-          groupNames={groupNames}
+          storedGroups={storedGroups}
           disabled={disabled}
           onClose={close}
           onSetGroup={onSetGroup}
@@ -63,7 +61,7 @@ type GmNpcGroupModalProps = {
   characterId: string;
   characterName: string;
   currentGroup: string | null;
-  groupNames: readonly string[];
+  storedGroups: readonly (string | null)[];
   disabled: boolean;
   onClose: () => void;
   onSetGroup: (npcGroup: string | null) => void;
@@ -73,7 +71,7 @@ function GmNpcGroupModal({
   characterId,
   characterName,
   currentGroup,
-  groupNames,
+  storedGroups,
   disabled,
   onClose,
   onSetGroup,
@@ -82,26 +80,12 @@ function GmNpcGroupModal({
   const [draft, setDraft] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const selectId = `npc-group-${characterId}`;
-  const selectedGroup = isArchivedNpcGroup(currentGroup)
-    ? ARCHIVED_NPC_GROUP
-    : (currentGroup ?? "");
+  const rows = useMemo(
+    () => npcGroupMenuRows(storedGroups, currentGroup),
+    [storedGroups, currentGroup]
+  );
+  const selectedValue = rows.find((row) => row.selected)?.value ?? "";
   const canAssign = draft.trim() !== "";
-
-  const options = useMemo(() => {
-    const namedGroups = groupNames.filter((name) => !isArchivedNpcGroup(name));
-    const names =
-      currentGroup &&
-      !isArchivedNpcGroup(currentGroup) &&
-      !namedGroups.includes(currentGroup)
-        ? [...namedGroups, currentGroup]
-        : namedGroups;
-    return [
-      { value: "", label: "Ungrouped" },
-      ...names.map((name) => ({ value: name, label: name })),
-      { value: ARCHIVED_NPC_GROUP, label: ARCHIVED_NPC_GROUP },
-      { value: NEW_GROUP_VALUE, label: "New group…" },
-    ];
-  }, [currentGroup, groupNames]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -145,25 +129,25 @@ function GmNpcGroupModal({
           id={selectId}
           label="NPC group"
           showLabel={false}
+          surface="modal"
           placeholder="Ungrouped"
-          value={creating ? NEW_GROUP_VALUE : selectedGroup}
-          options={options}
+          value={creating ? NEW_NPC_GROUP_MENU_VALUE : selectedValue}
+          options={rows}
           disabled={disabled}
           sortOptions={false}
           onOpenChange={setMenuOpen}
           onChange={(value) => {
-            if (value === NEW_GROUP_VALUE) {
+            if (value === NEW_NPC_GROUP_MENU_VALUE) {
               setCreating(true);
               return;
             }
             setCreating(false);
             setDraft("");
-            const next = value === "" ? null : value;
-            if ((next ?? "") === selectedGroup) {
+            if (value === selectedValue) {
               onClose();
               return;
             }
-            onSetGroup(next);
+            onSetGroup(value === "" ? null : value);
             onClose();
           }}
         />
@@ -174,7 +158,7 @@ function GmNpcGroupModal({
             id={`npc-group-new-${characterId}`}
             value={draft}
             density="compact"
-            variant="light"
+            variant="dark"
             placeholder="Group name"
             disabled={disabled}
             aria-label="New NPC group"

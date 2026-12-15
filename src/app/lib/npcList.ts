@@ -5,6 +5,8 @@ import {
 
 export const UNGROUPED_NPC_HEADING = "Ungrouped";
 export const ARCHIVED_NPC_GROUP = "Archived";
+/** Menu value for creating a group. Not a stored name. */
+export const NEW_NPC_GROUP_MENU_VALUE = "\u241fnew";
 
 export type NpcListEntry = {
   id: string;
@@ -167,6 +169,52 @@ export function groupNpcList<T extends NpcListEntry>(
     });
   }
   return sections;
+}
+
+export type NpcGroupMenuRow = {
+  value: string;
+  label: string;
+  selected: boolean;
+};
+
+/**
+ * Rows for the menu a GM uses to assign an NPC group.
+ * Ungrouped, New group…, the NPC list's named headings, then Archived.
+ * The selected row is the heading for the character's stored group.
+ * The menu renders this order and does not sort again.
+ */
+export function npcGroupMenuRows(
+  storedGroups: readonly (string | null | undefined)[],
+  currentGroup: string | null | undefined
+): NpcGroupMenuRow[] {
+  const entries: NpcListEntry[] = storedGroups.map((npcGroup, index) => ({
+    id: String(index),
+    name: "",
+    npcGroup: npcGroup ?? null,
+    hasPlayGrant: false,
+  }));
+  const namedHeadings = groupNpcList(entries)
+    .map((section) => section.heading)
+    .filter(
+      (heading) =>
+        heading !== UNGROUPED_NPC_HEADING && heading !== ARCHIVED_NPC_GROUP
+    );
+  const currentKey = npcGroupFoldKey(currentGroup);
+  const selectedValue =
+    currentKey === ""
+      ? ""
+      : currentKey === archivedKey
+        ? ARCHIVED_NPC_GROUP
+        : (namedHeadings.find(
+            (heading) => npcGroupFoldKey(heading) === currentKey
+          ) ?? null);
+
+  return [
+    { value: "", label: UNGROUPED_NPC_HEADING },
+    { value: NEW_NPC_GROUP_MENU_VALUE, label: "New group…" },
+    ...namedHeadings.map((heading) => ({ value: heading, label: heading })),
+    { value: ARCHIVED_NPC_GROUP, label: ARCHIVED_NPC_GROUP },
+  ].map((row) => ({ ...row, selected: row.value === selectedValue }));
 }
 
 /** Flat initiative roll-picker list. Characters in Archived are omitted. */

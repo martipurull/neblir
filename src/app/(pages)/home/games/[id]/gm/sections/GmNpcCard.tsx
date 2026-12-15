@@ -24,7 +24,7 @@ type GmNpcCardProps = {
   visibilityUpdating: boolean;
   isRolling: boolean;
   hasRolled: boolean;
-  groupNames: readonly string[];
+  storedGroups: readonly (string | null)[];
   onToggleVisibility: () => void;
   onSetGroup: (npcGroup: string | null) => void;
   onRoll: () => void;
@@ -40,7 +40,7 @@ export function GmNpcCard({
   visibilityUpdating,
   isRolling,
   hasRolled,
-  groupNames,
+  storedGroups,
   onToggleVisibility,
   onSetGroup,
   onRoll,
@@ -101,7 +101,7 @@ export function GmNpcCard({
             characterId={char.id}
             characterName={name}
             currentGroup={row.npcGroup ?? null}
-            groupNames={groupNames}
+            storedGroups={storedGroups}
             disabled={busy || isRolling}
             onSetGroup={onSetGroup}
           />
