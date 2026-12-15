@@ -12,17 +12,14 @@ export type LevelUpGeneralSkillRow = {
   hint: string | null;
 };
 
-type LevelUpGeneralSkillChoice = {
+export type LevelUpGeneralSkillChoice = {
   rows: LevelUpGeneralSkillRow[];
   choice: LevelUpGeneralSkill | "";
 };
 
 export function levelUpGeneralSkillChoice(
-  ranks:
-    | Partial<Record<LevelUpGeneralSkill, number | null | undefined>>
-    | null
-    | undefined,
-  restoredChoice: LevelUpGeneralSkill | "" | null | undefined
+  ranks: Partial<Record<LevelUpGeneralSkill, number>> | undefined,
+  currentChoice: LevelUpGeneralSkill | "" | undefined
 ): LevelUpGeneralSkillChoice {
   const rows = GENERAL_SKILL_OPTIONS.map((option) => {
     const rank = ranks?.[option.value] ?? 0;
@@ -38,9 +35,9 @@ export function levelUpGeneralSkillChoice(
     left.name.localeCompare(right.name, undefined, { sensitivity: "base" })
   );
 
-  const restored = rows.find((row) => row.skill === restoredChoice);
+  const current = rows.find((row) => row.skill === currentChoice);
   return {
     rows,
-    choice: restored?.choosable ? restored.skill : "",
+    choice: current?.choosable ? current.skill : "",
   };
 }

@@ -128,8 +128,7 @@ function CharacterLevelUpLoaded({
           <LevelUpSkillStep
             form={form}
             targetLevel={targetLevel}
-            rows={generalSkillChoice.rows}
-            selectedSkill={generalSkillChoice.choice}
+            skills={generalSkillChoice}
           />
         )}
 
