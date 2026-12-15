@@ -85,10 +85,6 @@ export const GENERAL_SKILL_OPTIONS: {
   },
 ];
 
-export const SKILL_LABEL_BY_KEY = new Map(
-  GENERAL_SKILL_OPTIONS.map((option) => [option.value, option.label] as const)
-);
-
 export const ATTRIBUTE_GROUP_LABELS = {
   intelligence: "Intelligence",
   wisdom: "Wisdom",
