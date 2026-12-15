@@ -33,8 +33,7 @@ describe("characterStatusMark", () => {
     expect(characterStatusMark("DECEASED")).toEqual({
       label: "Dead",
       showPill: true,
-      glyph: "cross",
-      strokeFraction: 1 / 8,
+      portrait: { glyph: "cross", strokeFraction: 1 / 8 },
       fillClassName: "bg-paleBlue",
       borderClassName: "border-neblirDanger",
       textClassName: "text-neblirDanger-600",
@@ -45,8 +44,7 @@ describe("characterStatusMark", () => {
     expect(characterStatusMark("DERANGED")).toEqual({
       label: "Deranged",
       showPill: true,
-      glyph: "exclamation",
-      strokeFraction: 1 / 8,
+      portrait: { glyph: "exclamation", strokeFraction: 1 / 8 },
       fillClassName: "bg-paleBlue",
       borderClassName: "border-neblirWarning",
       textClassName: "text-neblirWarning-600",
@@ -57,28 +55,11 @@ describe("characterStatusMark", () => {
     expect(characterStatusMark("ALIVE")).toEqual({
       label: "Alive",
       showPill: false,
-      glyph: null,
-      strokeFraction: null,
+      portrait: null,
       fillClassName: null,
       borderClassName: null,
       textClassName: null,
     });
-  });
-
-  it("uses a cross for Dead, an exclamation mark for Deranged, and no glyph for Alive", () => {
-    expect(characterStatusMark("DECEASED").glyph).toBe("cross");
-    expect(characterStatusMark("DECEASED").textClassName).toBe(
-      "text-neblirDanger-600"
-    );
-    expect(characterStatusMark("DECEASED").strokeFraction).toBe(1 / 8);
-
-    expect(characterStatusMark("DERANGED").glyph).toBe("exclamation");
-    expect(characterStatusMark("DERANGED").textClassName).toBe(
-      "text-neblirWarning-600"
-    );
-    expect(characterStatusMark("DERANGED").strokeFraction).toBe(1 / 8);
-
-    expect(characterStatusMark("ALIVE").glyph).toBeNull();
   });
 });
 

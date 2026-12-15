@@ -6,6 +6,7 @@ import type { CharacterDetail } from "@/app/lib/types/character";
 import {
   levelUpCharacter,
   type LevelUpAttributePath,
+  type LevelUpGeneralSkill,
 } from "@/lib/api/character";
 import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
@@ -42,9 +43,7 @@ export function useCharacterLevelUp(id: string, character: CharacterDetail) {
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeFeatureSlot, setActiveFeatureSlot] = useState<0 | 1>(0);
-  const [openQuickCheck, setOpenQuickCheck] = useState<null | "attributes">(
-    null
-  );
+  const [openQuickCheck, setOpenQuickCheck] = useState(false);
 
   const draftHydrateKeyRef = useRef<string | null>(null);
   const draftPersistEnabledRef = useRef(false);
@@ -372,6 +371,22 @@ export function useCharacterLevelUp(id: string, character: CharacterDetail) {
     [existingFeatureById, features]
   );
 
+  const skillImprovementToSubmit = (
+    skillImprovement: LevelUpFormValues["skillImprovement"]
+  ): LevelUpGeneralSkill | null => {
+    const choice = levelUpGeneralSkillChoice(
+      character.learnedSkills.generalSkills,
+      skillImprovement
+    ).choice;
+    if (choice === "") {
+      form.setError("skillImprovement", {
+        message: "Please choose the skill that gains +1.",
+      });
+      return null;
+    }
+    return choice;
+  };
+
   const validateStep = (stepIndex: number): boolean => {
     form.clearErrors();
     const values = form.getValues();
@@ -420,17 +435,7 @@ export function useCharacterLevelUp(id: string, character: CharacterDetail) {
       return true;
     }
     if (stepIndex === 2) {
-      const choice = levelUpGeneralSkillChoice(
-        character.learnedSkills.generalSkills,
-        values.skillImprovement
-      ).choice;
-      if (!choice) {
-        form.setError("skillImprovement", {
-          message: "Please choose the skill that gains +1.",
-        });
-        return false;
-      }
-      return true;
+      return skillImprovementToSubmit(values.skillImprovement) !== null;
     }
     if (stepIndex === 3) {
       if (!values.pathId) {
@@ -531,23 +536,21 @@ export function useCharacterLevelUp(id: string, character: CharacterDetail) {
   };
 
   const onSubmit = form.handleSubmit(async (values) => {
-    let firstInvalid: number | null = null;
-    for (const step of [0, 1, 2, 3]) {
-      if (!validateStep(step)) {
-        firstInvalid = step;
-        break;
-      }
-    }
-    if (firstInvalid !== null) {
-      setCurrentStepIndex(firstInvalid ?? 0);
+    if (!validateStep(0)) {
+      setCurrentStepIndex(0);
       return;
     }
-    const skillChoice = levelUpGeneralSkillChoice(
-      character.learnedSkills.generalSkills,
-      values.skillImprovement
-    ).choice;
+    if (!validateStep(1)) {
+      setCurrentStepIndex(1);
+      return;
+    }
+    const skillChoice = skillImprovementToSubmit(values.skillImprovement);
     if (!skillChoice) {
       setCurrentStepIndex(2);
+      return;
+    }
+    if (!validateStep(3)) {
+      setCurrentStepIndex(3);
       return;
     }
     setSubmitError(null);

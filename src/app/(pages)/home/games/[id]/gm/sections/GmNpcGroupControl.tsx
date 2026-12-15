@@ -9,7 +9,7 @@ type GmNpcGroupControlProps = {
   characterId: string;
   characterName: string;
   currentGroup: string | null;
-  storedGroups: readonly (string | null)[];
+  characterNpcGroups: readonly (string | null)[];
   disabled: boolean;
   onSetGroup: (npcGroup: string | null) => void;
 };
@@ -18,7 +18,7 @@ export function GmNpcGroupControl({
   characterId,
   characterName,
   currentGroup,
-  storedGroups,
+  characterNpcGroups,
   disabled,
   onSetGroup,
 }: GmNpcGroupControlProps) {
@@ -47,7 +47,7 @@ export function GmNpcGroupControl({
           characterId={characterId}
           characterName={characterName}
           currentGroup={currentGroup}
-          storedGroups={storedGroups}
+          characterNpcGroups={characterNpcGroups}
           disabled={disabled}
           onClose={close}
           onSetGroup={onSetGroup}
@@ -61,7 +61,7 @@ type GmNpcGroupModalProps = {
   characterId: string;
   characterName: string;
   currentGroup: string | null;
-  storedGroups: readonly (string | null)[];
+  characterNpcGroups: readonly (string | null)[];
   disabled: boolean;
   onClose: () => void;
   onSetGroup: (npcGroup: string | null) => void;
@@ -71,7 +71,7 @@ function GmNpcGroupModal({
   characterId,
   characterName,
   currentGroup,
-  storedGroups,
+  characterNpcGroups,
   disabled,
   onClose,
   onSetGroup,
@@ -81,8 +81,8 @@ function GmNpcGroupModal({
   const [menuOpen, setMenuOpen] = useState(false);
   const selectId = `npc-group-${characterId}`;
   const rows = useMemo(
-    () => npcGroupMenuRows(storedGroups, currentGroup),
-    [storedGroups, currentGroup]
+    () => npcGroupMenuRows(characterNpcGroups, currentGroup),
+    [characterNpcGroups, currentGroup]
   );
   const selectedValue = rows.find((row) => row.selected)?.value ?? "";
   const canAssign = draft.trim() !== "";

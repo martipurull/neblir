@@ -4,7 +4,7 @@ import { Button } from "@/app/components/shared/Button";
 import { ATTRIBUTE_GROUP_LABELS } from "./constants";
 
 type Props = {
-  open: null | "attributes";
+  open: boolean;
   onClose: () => void;
   groupedAttributesForDisplay: Map<
     keyof typeof ATTRIBUTE_GROUP_LABELS,

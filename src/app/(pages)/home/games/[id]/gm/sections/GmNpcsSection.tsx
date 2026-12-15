@@ -103,7 +103,7 @@ export function GmNpcsSection({
     [npcEntries, visibility, openByKey]
   );
 
-  const storedGroups = useMemo(
+  const characterNpcGroups = useMemo(
     () => npcEntries.map((entry) => entry.npcGroup ?? null),
     [npcEntries]
   );
@@ -284,7 +284,7 @@ export function GmNpcsSection({
                                 "CHARACTER",
                                 char.id
                               )}
-                              storedGroups={storedGroups}
+                              characterNpcGroups={characterNpcGroups}
                               onToggleVisibility={() => {
                                 runCharacterUpdate(char.id, "visibility", () =>
                                   onSetVisibility(

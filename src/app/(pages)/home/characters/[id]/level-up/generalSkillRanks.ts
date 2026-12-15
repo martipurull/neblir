@@ -1,10 +1,11 @@
 import type { LevelUpGeneralSkill } from "@/app/lib/levelUpPaths";
 import { GENERAL_SKILL_OPTIONS } from "./constants";
+import type { LevelUpFormValues } from "./types";
 
 const GENERAL_SKILL_CAP = 5;
 const AT_CAP_HINT = "(cannot go above 5)";
 
-export type LevelUpGeneralSkillRow = {
+type LevelUpGeneralSkillRow = {
   skill: LevelUpGeneralSkill;
   name: string;
   rank: number;
@@ -18,11 +19,11 @@ export type LevelUpGeneralSkillChoice = {
 };
 
 export function levelUpGeneralSkillChoice(
-  ranks: Partial<Record<LevelUpGeneralSkill, number>> | undefined,
-  currentChoice: LevelUpGeneralSkill | "" | undefined
+  ranks: Partial<Record<LevelUpGeneralSkill, number>>,
+  currentChoice: LevelUpFormValues["skillImprovement"]
 ): LevelUpGeneralSkillChoice {
   const rows = GENERAL_SKILL_OPTIONS.map((option) => {
-    const rank = ranks?.[option.value] ?? 0;
+    const rank = ranks[option.value] ?? 0;
     const choosable = rank < GENERAL_SKILL_CAP;
     return {
       skill: option.value,

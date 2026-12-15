@@ -112,7 +112,7 @@ function CharacterLevelUpLoaded({
             attributeSwapFromOptions={attributeSwapFromOptions}
             attributeSwapToOptions={attributeSwapToOptions}
             attributeError={attributeError}
-            onOpenQuickCheck={() => setOpenQuickCheck("attributes")}
+            onOpenQuickCheck={() => setOpenQuickCheck(true)}
           />
         )}
 
@@ -201,7 +201,7 @@ function CharacterLevelUpLoaded({
 
       <LevelUpQuickCheckModal
         open={openQuickCheck}
-        onClose={() => setOpenQuickCheck(null)}
+        onClose={() => setOpenQuickCheck(false)}
         groupedAttributesForDisplay={groupedAttributesForDisplay}
       />
     </PageSection>

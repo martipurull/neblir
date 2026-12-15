@@ -108,6 +108,16 @@ _Avoid_: major injury (as a separate stored field)
 A 0–3 counter of major mental harm. Reduces the madness-roll dice pool (one die per trauma, minimum one die). At 3, game mechanics set `DERANGED`.
 _Avoid_: madness counter (the roll track is separate)
 
+### Learned skills
+
+**General skill**:
+One of the sixteen named learned skills on a character. Its rank is a whole number from 0 to 5 and does not include equipment.
+_Avoid_: special skill, skill points (when meaning this rank), equipped total
+
+**Special skill**:
+A learned skill the character names themselves, with no rank. A character has at most three.
+_Avoid_: general skill
+
 ### Official
 
 **Official**:

@@ -4,7 +4,7 @@ import {
 } from "@/app/lib/sharedNameFold";
 
 export const UNGROUPED_NPC_HEADING = "Ungrouped";
-export const ARCHIVED_NPC_GROUP = "Archived";
+const ARCHIVED_NPC_GROUP = "Archived";
 /** Menu value for creating a group. Not a stored name. */
 export const NEW_NPC_GROUP_MENU_VALUE = "\u241fnew";
 
@@ -30,6 +30,21 @@ function npcGroupFoldKey(name: string | null | undefined): string {
   const key = foldSharedName(trimmed);
   if (key === "" || key === ungroupedKey) return "";
   return key;
+}
+
+type NpcGroupSectionKind =
+  | { kind: "ungrouped" }
+  | { kind: "archived" }
+  | { kind: "named"; key: string };
+
+/** Which NPC list section a stored spelling belongs to. */
+function npcGroupSectionKind(
+  name: string | null | undefined
+): NpcGroupSectionKind {
+  const key = npcGroupFoldKey(name);
+  if (key === "") return { kind: "ungrouped" };
+  if (key === archivedKey) return { kind: "archived" };
+  return { kind: "named", key };
 }
 
 /** Any spelling that folds to the reserved Archived group. */
@@ -126,22 +141,22 @@ export function groupNpcList<T extends NpcListEntry>(
   const named = new Map<string, { spellings: string[]; entries: T[] }>();
 
   for (const entry of entries) {
-    const trimmed = entry.npcGroup?.trim() ?? "";
-    const key = npcGroupFoldKey(trimmed);
-    if (key === "") {
+    const section = npcGroupSectionKind(entry.npcGroup);
+    if (section.kind === "ungrouped") {
       ungrouped.push(entry);
       continue;
     }
-    if (key === archivedKey) {
+    if (section.kind === "archived") {
       archived.push(entry);
       continue;
     }
-    const bucket = named.get(key);
+    const trimmed = entry.npcGroup?.trim() ?? "";
+    const bucket = named.get(section.key);
     if (bucket) {
       bucket.entries.push(entry);
       bucket.spellings.push(trimmed);
     } else {
-      named.set(key, { spellings: [trimmed], entries: [entry] });
+      named.set(section.key, { spellings: [trimmed], entries: [entry] });
     }
   }
 
@@ -184,13 +199,13 @@ export type NpcGroupMenuRow = {
  * The menu renders this order and does not sort again.
  */
 export function npcGroupMenuRows(
-  storedGroups: readonly (string | null | undefined)[],
-  currentGroup: string | null | undefined
+  characterNpcGroups: readonly (string | null)[],
+  currentGroup: string | null
 ): NpcGroupMenuRow[] {
-  const entries: NpcListEntry[] = storedGroups.map((npcGroup, index) => ({
+  const entries: NpcListEntry[] = characterNpcGroups.map((npcGroup, index) => ({
     id: String(index),
     name: "",
-    npcGroup: npcGroup ?? null,
+    npcGroup,
     hasPlayGrant: false,
   }));
   const namedHeadings = groupNpcList(entries)
@@ -199,15 +214,16 @@ export function npcGroupMenuRows(
       (heading) =>
         heading !== UNGROUPED_NPC_HEADING && heading !== ARCHIVED_NPC_GROUP
     );
-  const currentKey = npcGroupFoldKey(currentGroup);
+  const current = npcGroupSectionKind(currentGroup);
   const selectedValue =
-    currentKey === ""
+    current.kind === "ungrouped"
       ? ""
-      : currentKey === archivedKey
+      : current.kind === "archived"
         ? ARCHIVED_NPC_GROUP
-        : (namedHeadings.find(
-            (heading) => npcGroupFoldKey(heading) === currentKey
-          ) ?? null);
+        : (namedHeadings.find((heading) => {
+            const section = npcGroupSectionKind(heading);
+            return section.kind === "named" && section.key === current.key;
+          }) ?? null);
 
   return [
     { value: "", label: UNGROUPED_NPC_HEADING },

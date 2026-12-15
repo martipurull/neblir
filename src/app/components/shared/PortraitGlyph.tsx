@@ -12,58 +12,52 @@ type PortraitGlyphProps = {
 export function PortraitGlyph({ status }: PortraitGlyphProps) {
   if (status == null) return null;
   const mark = characterStatusMark(status);
-  if (
-    mark.glyph == null ||
-    mark.textClassName == null ||
-    mark.strokeFraction == null
-  ) {
-    return null;
-  }
+  if (mark.portrait == null || mark.textClassName == null) return null;
 
-  const side = 1 / mark.strokeFraction;
+  const strokeUnits = 1 / mark.portrait.strokeFraction;
   return (
     <svg
       aria-hidden
-      viewBox={`0 0 ${side} ${side}`}
+      viewBox={`0 0 ${strokeUnits} ${strokeUnits}`}
       fill="none"
       className={`pointer-events-none absolute inset-0 z-10 h-full w-full ${mark.textClassName}`}
     >
-      <GlyphShape glyph={mark.glyph} side={side} />
+      <GlyphShape glyph={mark.portrait.glyph} strokeUnits={strokeUnits} />
     </svg>
   );
 }
 
 function GlyphShape({
   glyph,
-  side,
+  strokeUnits,
 }: {
   glyph: PortraitGlyphKind;
-  side: number;
+  strokeUnits: number;
 }) {
   switch (glyph) {
     case "cross":
-      return <Cross side={side} />;
+      return <Cross strokeUnits={strokeUnits} />;
     case "exclamation":
-      return <Exclamation side={side} />;
+      return <Exclamation strokeUnits={strokeUnits} />;
   }
 }
 
 const STROKE = 1;
 
-function Cross({ side }: { side: number }) {
+function Cross({ strokeUnits }: { strokeUnits: number }) {
   return (
     <g stroke="currentColor" strokeWidth={STROKE} strokeLinecap="butt">
-      <line x1={0} y1={0} x2={side} y2={side} />
-      <line x1={side} y1={0} x2={0} y2={side} />
+      <line x1={0} y1={0} x2={strokeUnits} y2={strokeUnits} />
+      <line x1={strokeUnits} y1={0} x2={0} y2={strokeUnits} />
     </g>
   );
 }
 
-function Exclamation({ side }: { side: number }) {
-  const center = side / 2;
+function Exclamation({ strokeUnits }: { strokeUnits: number }) {
+  const center = strokeUnits / 2;
   const dotRadius = STROKE / 2;
   const gap = STROKE;
-  const stemBottom = side - STROKE - gap;
+  const stemBottom = strokeUnits - STROKE - gap;
   return (
     <g>
       <line
@@ -77,7 +71,7 @@ function Exclamation({ side }: { side: number }) {
       />
       <circle
         cx={center}
-        cy={side - dotRadius}
+        cy={strokeUnits - dotRadius}
         r={dotRadius}
         fill="currentColor"
       />
