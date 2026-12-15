@@ -1,15 +1,20 @@
 import type { Status } from "@prisma/client";
 
+export type PortraitGlyph = "cross" | "exclamation";
+
 export type CharacterStatusMark = {
   label: "Alive" | "Dead" | "Deranged";
   showPill: boolean;
-  showCross: boolean;
+  glyph: PortraitGlyph | null;
+  /** Fraction of the portrait side. Null when the status has no glyph. */
+  strokeFraction: number | null;
   fillClassName: string | null;
   borderClassName: string | null;
   textClassName: string | null;
 };
 
 const PALE_BLUE_FILL = "bg-paleBlue";
+const PORTRAIT_STROKE_FRACTION = 1 / 8;
 
 export function characterStatusMark(status: Status): CharacterStatusMark {
   switch (status) {
@@ -17,7 +22,8 @@ export function characterStatusMark(status: Status): CharacterStatusMark {
       return {
         label: "Dead",
         showPill: true,
-        showCross: true,
+        glyph: "cross",
+        strokeFraction: PORTRAIT_STROKE_FRACTION,
         fillClassName: PALE_BLUE_FILL,
         borderClassName: "border-neblirDanger",
         textClassName: "text-neblirDanger-600",
@@ -26,7 +32,8 @@ export function characterStatusMark(status: Status): CharacterStatusMark {
       return {
         label: "Deranged",
         showPill: true,
-        showCross: false,
+        glyph: "exclamation",
+        strokeFraction: PORTRAIT_STROKE_FRACTION,
         fillClassName: PALE_BLUE_FILL,
         borderClassName: "border-neblirWarning",
         textClassName: "text-neblirWarning-600",
@@ -35,7 +42,8 @@ export function characterStatusMark(status: Status): CharacterStatusMark {
       return {
         label: "Alive",
         showPill: false,
-        showCross: false,
+        glyph: null,
+        strokeFraction: null,
         fillClassName: null,
         borderClassName: null,
         textClassName: null,

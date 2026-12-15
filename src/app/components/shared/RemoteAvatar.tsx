@@ -1,7 +1,7 @@
 "use client";
 
 import { ImageLoadingSkeleton } from "@/app/components/shared/ImageLoadingSkeleton";
-import { PortraitCross } from "@/app/components/shared/PortraitCross";
+import { PortraitGlyph } from "@/app/components/shared/PortraitGlyph";
 import { SignedRemoteImage } from "@/app/components/shared/SignedRemoteImage";
 import { resolveRemoteImageUrl } from "@/app/lib/remoteImageUrl";
 import type { Status } from "@prisma/client";
@@ -78,7 +78,7 @@ export function RemoteAvatar({
       ) : (
         portrait
       )}
-      <PortraitCross status={status} />
+      <PortraitGlyph status={status} />
     </div>
   );
 }
