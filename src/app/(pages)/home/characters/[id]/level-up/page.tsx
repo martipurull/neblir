@@ -61,7 +61,7 @@ function CharacterLevelUpLoaded({
     existingFeatureById,
     setFeatureChoiceAtSlot,
     groupedAttributesForDisplay,
-    currentSkillsForDisplay,
+    generalSkillChoice,
   } = useCharacterLevelUp(id, character);
 
   return (
@@ -112,7 +112,7 @@ function CharacterLevelUpLoaded({
             attributeSwapFromOptions={attributeSwapFromOptions}
             attributeSwapToOptions={attributeSwapToOptions}
             attributeError={attributeError}
-            onOpenQuickCheck={() => setOpenQuickCheck("attributes")}
+            onOpenQuickCheck={() => setOpenQuickCheck(true)}
           />
         )}
 
@@ -128,7 +128,7 @@ function CharacterLevelUpLoaded({
           <LevelUpSkillStep
             form={form}
             targetLevel={targetLevel}
-            onOpenQuickCheck={() => setOpenQuickCheck("skills")}
+            skills={generalSkillChoice}
           />
         )}
 
@@ -201,9 +201,8 @@ function CharacterLevelUpLoaded({
 
       <LevelUpQuickCheckModal
         open={openQuickCheck}
-        onClose={() => setOpenQuickCheck(null)}
+        onClose={() => setOpenQuickCheck(false)}
         groupedAttributesForDisplay={groupedAttributesForDisplay}
-        currentSkillsForDisplay={currentSkillsForDisplay}
       />
     </PageSection>
   );

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   groupNpcList,
+  NEW_NPC_GROUP_MENU_VALUE,
+  npcGroupMenuRows,
   npcListSectionStorageKey,
   npcRollPickerCandidates,
   viewNpcList,
@@ -422,6 +424,112 @@ describe("viewNpcList", () => {
       "Ungrouped",
       "alpha",
     ]);
+  });
+});
+
+describe("npcGroupMenuRows", () => {
+  it("lists Ungrouped, New group…, named headings, then Archived", () => {
+    const rows = npcGroupMenuRows(["Zeta", null, "alpha", "Archived"], null);
+
+    expect(rows.map((row) => [row.label, row.value])).toEqual([
+      ["Ungrouped", ""],
+      ["New group…", NEW_NPC_GROUP_MENU_VALUE],
+      ["alpha", "alpha"],
+      ["Zeta", "Zeta"],
+      ["Archived", "Archived"],
+    ]);
+  });
+
+  it("lists only the three sentinels when no named group is stored", () => {
+    const rows = npcGroupMenuRows([null, "  ", "Archived"], null);
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "Ungrouped",
+      "New group…",
+      "Archived",
+    ]);
+  });
+
+  it("places Group 10 before Group 2", () => {
+    const rows = npcGroupMenuRows(["Group 2", "Group 10", "Group 1"], null);
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "Ungrouped",
+      "New group…",
+      "Group 1",
+      "Group 10",
+      "Group 2",
+      "Archived",
+    ]);
+  });
+
+  it("keeps one heading for spellings that differ only by case, and selects it", () => {
+    const rows = npcGroupMenuRows(["alpha", "Alpha", "Zeta"], "alpha");
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "Ungrouped",
+      "New group…",
+      "Alpha",
+      "Zeta",
+      "Archived",
+    ]);
+    expect(rows.find((row) => row.selected)?.value).toBe("Alpha");
+  });
+
+  it("keeps one heading for a possessive spelling, and selects it for the other", () => {
+    const rows = npcGroupMenuRows(
+      ["Indira's Crew", "Indira Crew"],
+      "Indira's Crew"
+    );
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "Ungrouped",
+      "New group…",
+      "Indira Crew",
+      "Archived",
+    ]);
+    expect(rows.find((row) => row.selected)?.value).toBe("Indira Crew");
+  });
+
+  it("keeps one heading when spacing differs, and selects it for the other spelling", () => {
+    const rows = npcGroupMenuRows(
+      ["Crimson Claws", "  crimson   claws "],
+      "Crimson Claws"
+    );
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "Ungrouped",
+      "New group…",
+      "crimson   claws",
+      "Archived",
+    ]);
+    expect(rows.find((row) => row.selected)?.value).toBe("crimson   claws");
+  });
+
+  it("selects Archived for a spelling that folds to Archived", () => {
+    const rows = npcGroupMenuRows(["alpha", "Archived!"], "archived's");
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "Ungrouped",
+      "New group…",
+      "alpha",
+      "Archived",
+    ]);
+    expect(rows.find((row) => row.selected)?.value).toBe("Archived");
+  });
+
+  it("selects Ungrouped for a blank or a spelling that folds to Ungrouped", () => {
+    const blank = npcGroupMenuRows(["alpha"], "   ");
+    const folded = npcGroupMenuRows(["alpha", "Ungrouped!"], "ungrouped's");
+
+    expect(blank.find((row) => row.selected)?.label).toBe("Ungrouped");
+    expect(folded.map((row) => row.label)).toEqual([
+      "Ungrouped",
+      "New group…",
+      "alpha",
+      "Archived",
+    ]);
+    expect(folded.find((row) => row.selected)?.value).toBe("");
   });
 });
 

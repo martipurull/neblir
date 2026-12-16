@@ -29,43 +29,37 @@ function sharedMarkColours(mark: CharacterStatusMark): {
 }
 
 describe("characterStatusMark", () => {
-  it("describes Dead as a pale blue pill with a danger border and danger text", () => {
+  it("describes Dead as a pale blue pill, a danger cross, and a stroke of one eighth", () => {
     expect(characterStatusMark("DECEASED")).toEqual({
       label: "Dead",
       showPill: true,
-      showCross: true,
+      portrait: { glyph: "cross", strokeFraction: 1 / 8 },
       fillClassName: "bg-paleBlue",
       borderClassName: "border-neblirDanger",
       textClassName: "text-neblirDanger-600",
     });
   });
 
-  it("describes Deranged as a pale blue pill with a warning border and warning text", () => {
+  it("describes Deranged as a pale blue pill, a warning exclamation mark, and that same stroke", () => {
     expect(characterStatusMark("DERANGED")).toEqual({
       label: "Deranged",
       showPill: true,
-      showCross: false,
+      portrait: { glyph: "exclamation", strokeFraction: 1 / 8 },
       fillClassName: "bg-paleBlue",
       borderClassName: "border-neblirWarning",
       textClassName: "text-neblirWarning-600",
     });
   });
 
-  it("describes Alive with no pill and no shared mark colours", () => {
+  it("describes Alive with no pill, no glyph, and no shared mark colours", () => {
     expect(characterStatusMark("ALIVE")).toEqual({
       label: "Alive",
       showPill: false,
-      showCross: false,
+      portrait: null,
       fillClassName: null,
       borderClassName: null,
       textClassName: null,
     });
-  });
-
-  it("shows the portrait × for Dead and hides it for Deranged and Alive", () => {
-    expect(characterStatusMark("DECEASED").showCross).toBe(true);
-    expect(characterStatusMark("DERANGED").showCross).toBe(false);
-    expect(characterStatusMark("ALIVE").showCross).toBe(false);
   });
 });
 

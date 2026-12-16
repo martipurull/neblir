@@ -88,6 +88,12 @@ export type AppButtonVariant =
   | "lightAttributeDiceRow"
   /** Dice/roll selection row — skills column (baseline). */
   | "lightSkillDiceRow"
+  /** Level-up general skill row — choosable. */
+  | "lightSkillRankRow"
+  /** Level-up general skill row — selected. */
+  | "lightSkillRankRowSelected"
+  /** Level-up general skill row — at the cap, not choosable. */
+  | "lightSkillRankRowCapped"
   /** Simple list row — special skills. */
   | "lightSpecialSkillRow"
   /** List row with image slot — custom item browse. */
@@ -294,6 +300,14 @@ const lightAttributeDiceRow =
 const lightSkillDiceRow =
   "flex w-full items-baseline justify-between gap-4 px-3 py-2.5 text-left text-sm text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-inset";
 
+const lightSkillRankRow = `${lightSkillDiceRow} transition-colors hover:bg-black/5`;
+
+const lightSkillRankRowSelected =
+  "flex w-full items-baseline justify-between gap-4 bg-customPrimary px-3 py-2.5 text-left text-sm text-customSecondary focus:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-inset";
+
+const lightSkillRankRowCapped =
+  "flex w-full cursor-not-allowed items-baseline justify-between gap-4 px-3 py-2.5 text-left text-sm text-black/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-inset";
+
 const lightSpecialSkillRow =
   "flex w-full items-center px-3 py-2.5 text-left text-sm text-black transition-colors hover:bg-black/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-inset";
 
@@ -490,6 +504,9 @@ export const appButtonVariantClassName: Record<AppButtonVariant, string> = {
   lightSquareIcon,
   lightAttributeDiceRow,
   lightSkillDiceRow,
+  lightSkillRankRow,
+  lightSkillRankRowSelected,
+  lightSkillRankRowCapped,
   lightSpecialSkillRow,
   lightBrowseRow,
   surfaceInherit,

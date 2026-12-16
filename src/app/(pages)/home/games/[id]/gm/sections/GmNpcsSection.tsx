@@ -6,7 +6,6 @@ import { RadioGroup } from "@/app/components/shared/RadioGroup";
 import { hasCombatantInitiativeEntry } from "@/app/lib/gmCombatantInitiative";
 import { isGmControlledGameCharacter } from "@/app/lib/gmUtils";
 import {
-  groupNpcList,
   isArchivedNpcGroup,
   UNGROUPED_NPC_HEADING,
   viewNpcList,
@@ -104,11 +103,8 @@ export function GmNpcsSection({
     [npcEntries, visibility, openByKey]
   );
 
-  const groupNames = useMemo(
-    () =>
-      groupNpcList(npcEntries)
-        .filter((section) => section.heading !== UNGROUPED_NPC_HEADING)
-        .map((section) => section.heading),
+  const characterNpcGroups = useMemo(
+    () => npcEntries.map((entry) => entry.npcGroup ?? null),
     [npcEntries]
   );
 
@@ -288,7 +284,7 @@ export function GmNpcsSection({
                                 "CHARACTER",
                                 char.id
                               )}
-                              groupNames={groupNames}
+                              characterNpcGroups={characterNpcGroups}
                               onToggleVisibility={() => {
                                 runCharacterUpdate(char.id, "visibility", () =>
                                   onSetVisibility(
