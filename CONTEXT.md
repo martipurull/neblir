@@ -237,7 +237,7 @@ A game-scoped bot template the GM edits. Changing it changes every holding of th
 _Avoid_: unique bot, official bot
 
 **Unique bot**:
-One user's bot in one game, with its own stats and at most one holding, edited via Edit unique by the user who created it. Play control of the holding operates the holding and leaves that record unchanged.
+One user's bot in one game, with its own stats. Editing it does not change other holdings. It has at most one holding, edited via Edit unique by the user who created it. Play control of the holding leaves that record unchanged.
 _Avoid_: custom bot, official bot
 
 **Bot holding**:
