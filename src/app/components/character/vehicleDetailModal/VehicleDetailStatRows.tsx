@@ -1,5 +1,5 @@
 import { Button } from "@/app/components/shared/Button";
-import type { VehicleCharacter } from "@/app/lib/types/vehicle";
+import type { VehicleDerivedStatus } from "@/app/lib/types/vehicle";
 
 export const VEHICLE_STATUS_LABELS = {
   OPERATIONAL: "Operational",
@@ -12,11 +12,11 @@ export function locomotionLabel(modes: string[] | undefined): string {
   return modes.join(" · ");
 }
 
-export function statusClassName(entry: VehicleCharacter): string {
-  if (entry.derivedStatus === "OPERATIONAL") {
+export function statusClassName(status: VehicleDerivedStatus): string {
+  if (status === "OPERATIONAL") {
     return "border-neblirSafe-400 text-neblirSafe-400";
   }
-  if (entry.derivedStatus === "BROKEN_DOWN") {
+  if (status === "BROKEN_DOWN") {
     return "border-neblirWarning-400 text-neblirWarning-400";
   }
   return "border-neblirDanger-400 text-neblirDanger-400";
@@ -77,15 +77,24 @@ export function DetailRow({
 export function CurrentHpAdjustRow({
   currentHp,
   maxHp,
+  editable,
   disabled,
+  dirty,
   onAdjust,
+  onSave,
+  onCancel,
 }: {
   currentHp: number;
   maxHp: number | null;
+  editable: boolean;
   disabled: boolean;
+  dirty: boolean;
   onAdjust: (delta: number) => void;
+  onSave: () => void;
+  onCancel: () => void;
 }) {
   const tone = vehicleCurrentHpToneClasses(currentHp, maxHp ?? 0);
+  const belowMax = maxHp == null || currentHp < maxHp;
   return (
     <div
       className={`rounded-md border bg-white/5 px-3 py-2 ${tone.borderClassName}`}
@@ -93,37 +102,65 @@ export function CurrentHpAdjustRow({
       <div className="text-[11px] uppercase tracking-wider text-white/60">
         Current HP
       </div>
-      <div className="mt-1 flex items-center gap-2">
-        <Button
-          type="button"
-          variant="modalIconStepper"
-          fullWidth={false}
-          className="disabled:!opacity-40"
-          onClick={() => onAdjust(-1)}
-          disabled={disabled || currentHp <= 0}
-          aria-label="Decrease current HP"
-        >
-          −
-        </Button>
-        <span
-          className={`min-w-[2.5rem] text-center text-sm font-bold ${tone.valueClassName}`}
-        >
+      {editable ? (
+        <>
+          <div className="mt-1 flex items-center gap-2">
+            <Button
+              type="button"
+              variant="modalIconStepper"
+              fullWidth={false}
+              className="disabled:!opacity-40"
+              onClick={() => onAdjust(-1)}
+              disabled={disabled || currentHp <= 0}
+              aria-label="Decrease current HP"
+            >
+              −
+            </Button>
+            <span
+              className={`min-w-[2.5rem] text-center text-sm font-bold ${tone.valueClassName}`}
+            >
+              {currentHp}
+            </span>
+            <Button
+              type="button"
+              variant="modalIconStepper"
+              fullWidth={false}
+              className="disabled:!opacity-40"
+              onClick={() => onAdjust(1)}
+              disabled={disabled || !belowMax}
+              aria-label="Increase current HP"
+            >
+              +
+            </Button>
+          </div>
+          <div className="mt-2 flex gap-2">
+            <Button
+              type="button"
+              variant="modalPaleOutline"
+              fullWidth={false}
+              className="min-w-0 flex-1"
+              disabled={disabled || !dirty}
+              onClick={onCancel}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="modalPalePrimary"
+              fullWidth={false}
+              className="min-w-0 flex-1"
+              disabled={disabled || !dirty}
+              onClick={onSave}
+            >
+              Save
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className={`mt-1 text-sm font-bold ${tone.valueClassName}`}>
           {currentHp}
-        </span>
-        <Button
-          type="button"
-          variant="modalIconStepper"
-          fullWidth={false}
-          className="disabled:!opacity-40"
-          onClick={() => onAdjust(1)}
-          disabled={
-            disabled || (maxHp != null && maxHp > 0 && currentHp >= maxHp)
-          }
-          aria-label="Increase current HP"
-        >
-          +
-        </Button>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { BotRollCue } from "@/app/components/character/BotRollCue";
 import { Button } from "@/app/components/shared/Button";
 import { Checkbox } from "@/app/components/shared/Checkbox";
 import { FieldLabel } from "@/app/components/shared/FieldLabel";
@@ -101,28 +102,17 @@ export function BotHoldingTracksSection({
               key={track}
               className="rounded-md border border-white/10 bg-white/5 px-3 py-2"
             >
-              {mayBotRoll ? (
-                <Button
-                  type="button"
-                  variant="modalBrowseListRow"
-                  aria-label={`Roll ${BOT_UPGRADE_LABELS[track]}`}
-                  onClick={() => onRollAttribute(track)}
-                >
-                  <span className="flex min-w-0 flex-1 flex-col items-start">
-                    <span className="text-[11px] uppercase tracking-wider text-white/60">
-                      {BOT_UPGRADE_LABELS[track]}
-                    </span>
-                    <span className="text-sm text-white">{figureText}</span>
-                  </span>
-                </Button>
-              ) : (
-                <>
-                  <div className="text-[11px] uppercase tracking-wider text-white/60">
-                    {BOT_UPGRADE_LABELS[track]}
-                  </div>
-                  <div className="mt-1 text-sm text-white">{figureText}</div>
-                </>
-              )}
+              <BotRollCue
+                embedded
+                rollable={mayBotRoll}
+                ariaLabel={`Roll ${BOT_UPGRADE_LABELS[track]}`}
+                onRoll={() => onRollAttribute(track)}
+              >
+                <span className="text-[11px] uppercase tracking-wider text-white/60">
+                  {BOT_UPGRADE_LABELS[track]}
+                </span>
+                <span className="mt-1 text-sm text-white">{figureText}</span>
+              </BotRollCue>
               <FieldLabel
                 id={`bot-upgrade-${holding.id}-${track}`}
                 label="Upgrade"

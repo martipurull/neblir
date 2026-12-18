@@ -1,8 +1,11 @@
+import {
+  canVehicleBeRidden,
+  getDerivedVehicleStatus,
+} from "@/app/lib/vehicleReadiness";
 import type {
   ResolvedVehicle,
   VehicleCargoItem,
   VehicleCharacter,
-  VehicleDerivedStatus,
   VehicleMountedItem,
   VehiclePassenger,
   VehicleSourceType,
@@ -123,21 +126,7 @@ export function getEffectiveVehicleMaxHp(entry: {
   return baseMaxHp + (entry.maxHpBonus ?? 0);
 }
 
-export function getDerivedVehicleStatus(entry: {
-  currentHp: number;
-  isBeyondRepair?: boolean | null;
-}): VehicleDerivedStatus {
-  if (entry.isBeyondRepair) return "BEYOND_REPAIR";
-  if (entry.currentHp <= 0) return "BROKEN_DOWN";
-  return "OPERATIONAL";
-}
-
-export function canVehicleBeRidden(entry: {
-  currentHp: number;
-  isBeyondRepair?: boolean | null;
-}): boolean {
-  return getDerivedVehicleStatus(entry) === "OPERATIONAL";
-}
+export { canVehicleBeRidden, getDerivedVehicleStatus };
 
 export async function createVehicleCharacter(
   characterId: string,

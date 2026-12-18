@@ -414,7 +414,7 @@ function presentBattery(
   };
 }
 
-function botCondition(
+export function botCondition(
   isBeyondRepair: boolean,
   currentHp: number
 ): BotConditionName {
