@@ -32,11 +32,12 @@ export function useHoldingCurrentHpDraft(
 
   return {
     draft,
-    stepDown() {
-      setDraft((current) => stepHoldingCurrentHp(current, "down"));
-    },
-    stepUp() {
-      setDraft((current) => stepHoldingCurrentHp(current, "up"));
+    adjust(delta: number) {
+      if (delta < 0) {
+        setDraft((current) => stepHoldingCurrentHp(current, "down"));
+      } else if (delta > 0) {
+        setDraft((current) => stepHoldingCurrentHp(current, "up"));
+      }
     },
     cancel() {
       setDraft((current) => cancelHoldingCurrentHpDraft(current));

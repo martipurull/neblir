@@ -23,6 +23,7 @@ import { RichTextField } from "@/app/components/shared/RichTextField";
 import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import { TextField } from "@/app/components/shared/TextField";
 import { useHoldingCurrentHpDraft } from "@/hooks/use-holding-current-hp-draft";
+import { useHoldingCurrentHpSave } from "@/hooks/use-holding-current-hp-save";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -92,7 +93,6 @@ export function VehicleDetailModal({
   onEditUniqueItemAction,
 }: VehicleDetailModalProps) {
   const hp = useHoldingCurrentHpDraft(entry.currentHp, entry.effectiveMaxHp);
-  const [hpSaving, setHpSaving] = useState(false);
 
   const [notesDraft, setNotesDraft] = useState(entry.notes ?? "");
   const notesRef = useRef(entry.notes ?? "");
@@ -118,6 +118,17 @@ export function VehicleDetailModal({
   const [passengerId, setPassengerId] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const hpSave = useHoldingCurrentHpSave({
+    hpSaveWouldSend: hp.draft.hpSaveWouldSend,
+    noteSaved: hp.noteSaved,
+    write: (currentHp) =>
+      updateCharacterVehicleEntry(characterId, entry.id, {
+        action: "setHp",
+        currentHp,
+      }),
+    mutate: () => mutateAction(),
+    setError: setActionError,
+  });
 
   const imageKey = entry.vehicle?.imageKey ?? null;
   const imageEntries = useMemo(
@@ -252,25 +263,6 @@ export function VehicleDetailModal({
       cancelled = true;
     };
   }, [entry, isOpen, resolveGiveRecipientsAction]);
-
-  const saveCurrentHp = async () => {
-    const next = hp.draft.hpSaveWouldSend;
-    if (next == null || hpSaving) return;
-    setHpSaving(true);
-    setActionError(null);
-    try {
-      await updateCharacterVehicleEntry(characterId, entry.id, {
-        action: "setHp",
-        currentHp: next,
-      });
-      await mutateAction();
-      hp.noteSaved(next);
-    } catch (saveError) {
-      setActionError(getUserSafeErrorMessage(saveError, "Failed to update HP"));
-    } finally {
-      setHpSaving(false);
-    }
-  };
 
   const readiness = getDerivedVehicleStatus({
     currentHp: hp.draft.displayedHp,
@@ -436,15 +428,12 @@ export function VehicleDetailModal({
             currentHp={hp.draft.displayedHp}
             maxHp={hp.draft.effectiveMaxHp}
             editable
-            disabled={busyAction != null || hpSaving}
+            disabled={busyAction != null || hpSave.saving}
             dirty={hp.draft.hpSaveWouldSend != null}
-            onAdjust={(amount) => {
-              if (amount < 0) hp.stepDown();
-              else if (amount > 0) hp.stepUp();
-            }}
+            onAdjust={hp.adjust}
             onCancel={hp.cancel}
             onSave={() => {
-              void saveCurrentHp();
+              void hpSave.save();
             }}
           />
           <DetailRow label="Effective max HP" value={entry.effectiveMaxHp} />

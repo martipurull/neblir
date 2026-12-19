@@ -35,6 +35,7 @@ import { DangerConfirmModal } from "@/app/components/shared/DangerConfirmModal";
 import type { BotHolding } from "@/app/lib/types/bot";
 import type { GameDetail } from "@/app/lib/types/game";
 import { useHoldingCurrentHpDraft } from "@/hooks/use-holding-current-hp-draft";
+import { useHoldingCurrentHpSave } from "@/hooks/use-holding-current-hp-save";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import {
   removeCharacterBotHolding,
@@ -104,11 +105,21 @@ function BotDetailModalBody({
   const [initiativeOpen, setInitiativeOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [orderGameId, setOrderGameId] = useState<string | null>(null);
-  const [hpSaving, setHpSaving] = useState(false);
   const hp = useHoldingCurrentHpDraft(
     holding.currentHp,
     holding.effectiveMaxHp
   );
+  const hpSave = useHoldingCurrentHpSave({
+    hpSaveWouldSend: hp.draft.hpSaveWouldSend,
+    noteSaved: hp.noteSaved,
+    write: (currentHp) =>
+      updateCharacterBotHolding(characterId, holding.id, {
+        action: "setHp",
+        currentHp,
+      }),
+    mutate: () => mutateAction(),
+    setError,
+  });
   const [recipientId, setRecipientId] = useState("");
   const [recipients, setRecipients] = useState<SelectDropdownOption[]>([]);
   const [recipientsLoading, setRecipientsLoading] = useState(false);
@@ -193,25 +204,6 @@ function BotDetailModalBody({
     ).then((saved) => {
       setBonus(saved ? String(parsed) : String(holding.maxHpBonus));
     });
-  };
-
-  const saveCurrentHp = async () => {
-    const next = hp.draft.hpSaveWouldSend;
-    if (next == null || hpSaving) return;
-    setHpSaving(true);
-    setError(null);
-    try {
-      await updateCharacterBotHolding(characterId, holding.id, {
-        action: "setHp",
-        currentHp: next,
-      });
-      await mutateAction();
-      hp.noteSaved(next);
-    } catch (saveError) {
-      setError(getUserSafeErrorMessage(saveError, "Failed to update HP"));
-    } finally {
-      setHpSaving(false);
-    }
   };
 
   const canRoll = !readOnly && gameId != null && gameId.length > 0;
@@ -299,15 +291,12 @@ function BotDetailModalBody({
                 readOnly ? holding.effectiveMaxHp : hp.draft.effectiveMaxHp
               }
               editable={!readOnly}
-              disabled={locked || hpSaving}
+              disabled={locked || hpSave.saving}
               dirty={hp.draft.hpSaveWouldSend != null}
-              onAdjust={(amount) => {
-                if (amount < 0) hp.stepDown();
-                else if (amount > 0) hp.stepUp();
-              }}
+              onAdjust={hp.adjust}
               onCancel={hp.cancel}
               onSave={() => {
-                void saveCurrentHp();
+                void hpSave.save();
               }}
             />
             <div className="rounded-md border border-white/15 bg-white/5 px-3 py-2">
