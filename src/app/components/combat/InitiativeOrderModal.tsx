@@ -12,6 +12,8 @@ export interface InitiativeOrderModalProps {
   gameDetails: GameDetail[];
   /** When set (e.g. after rolling initiative), select this game when the modal opens. */
   initialGameId?: string | null;
+  /** Stack above another open modal. Defaults to the shell's z-50. */
+  zIndexClass?: string;
 }
 
 export function InitiativeOrderModal({
@@ -19,6 +21,7 @@ export function InitiativeOrderModal({
   onClose,
   gameDetails,
   initialGameId,
+  zIndexClass,
 }: InitiativeOrderModalProps) {
   const [selectedGameId, setSelectedGameId] = useState("");
 
@@ -73,6 +76,7 @@ export function InitiativeOrderModal({
       title="Initiative order"
       titleId="initiative-order-modal-title"
       maxWidthClass="max-w-md"
+      zIndexClass={zIndexClass}
     >
       {gameDetails.length === 0 ? (
         <p className="mt-4 text-sm text-white/80">

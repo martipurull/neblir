@@ -134,6 +134,8 @@ export type AppButtonVariant =
   | "modalActionBlock"
   /** Selectable browse list row — idle (e.g. enemy picker). */
   | "modalBrowseListRow"
+  /** List-sized bot roll row: visible border at rest, name and summary stay. */
+  | "modalRollListRow"
   /** Selectable browse list row — selected. */
   | "modalBrowseListRowSelected"
   /** Borderless dropzone browse trigger on light surfaces. */
@@ -382,6 +384,9 @@ const modalActionBlock =
 const modalBrowseListRow =
   "flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm text-white/90 transition-colors hover:bg-paleBlue/10 focus:outline-none focus:ring-2 focus:ring-white/50 disabled:opacity-50";
 
+const modalRollListRow =
+  "flex w-full items-center gap-2 rounded-md border border-white/80 px-2 py-2 text-left text-sm text-white/90 transition-colors hover:bg-paleBlue/10 focus:outline-none focus:ring-2 focus:ring-white/50";
+
 const modalBrowseListRowSelected =
   "flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm bg-paleBlue/20 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white/50 disabled:opacity-50";
 
@@ -532,6 +537,7 @@ export const appButtonVariantClassName: Record<AppButtonVariant, string> = {
   modalListRowHit,
   modalActionBlock,
   modalBrowseListRow,
+  modalRollListRow,
   modalBrowseListRowSelected,
   imageUploadBrowseTriggerLight,
   imageUploadBrowseTriggerDark,

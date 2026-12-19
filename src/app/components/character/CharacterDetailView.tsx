@@ -259,6 +259,11 @@ export function CharacterDetailView({
         allowUniqueCreate: hasAuthorship && !sheetReadOnly,
         viewerUserId: user?.id ?? null,
         rollPrivacy,
+        initiativeGameDetails,
+        initiativeGamesLoading,
+        onInitiativeRegisteredAction: async () => {
+          await refetchInitiativeGames();
+        },
       })
     );
     list.push(
@@ -287,6 +292,7 @@ export function CharacterDetailView({
     reactionTracking.usedReactions,
     initiativeGameDetails,
     initiativeGamesLoading,
+    refetchInitiativeGames,
     activeGameId,
     rollPrivacy,
     healthWritePending,

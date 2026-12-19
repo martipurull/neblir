@@ -22,6 +22,8 @@ import { SignedRemoteImage } from "@/app/components/shared/SignedRemoteImage";
 import { RichTextField } from "@/app/components/shared/RichTextField";
 import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import { TextField } from "@/app/components/shared/TextField";
+import { useHoldingCurrentHpDraft } from "@/hooks/use-holding-current-hp-draft";
+import { useHoldingCurrentHpSave } from "@/hooks/use-holding-current-hp-save";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -33,6 +35,7 @@ import {
 } from "@/app/lib/constants/vehicleFields";
 import { isItemCarried } from "@/app/lib/constants/inventory";
 import { isItemInventoryOperational } from "@/app/lib/types/item";
+import { getDerivedVehicleStatus } from "@/app/lib/vehicleReadiness";
 import {
   addCharacterVehiclePassenger,
   attachCharacterVehicleMountedItem,
@@ -46,7 +49,6 @@ import {
   updateCharacterVehicleEntry,
 } from "@/lib/api/vehicles";
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
-import { useVehicleHpUpdates } from "@/hooks/use-vehicle-hp-updates";
 import type { KeyedMutator } from "swr";
 import type { CharacterDetail, ItemCharacter } from "@/app/lib/types/character";
 import type { VehicleCharacter } from "@/app/lib/types/vehicle";
@@ -90,18 +92,7 @@ export function VehicleDetailModal({
   onEditUniqueVehicleAction,
   onEditUniqueItemAction,
 }: VehicleDetailModalProps) {
-  const { adjustVehicleHp, flushVehicleHp } = useVehicleHpUpdates(
-    characterId,
-    character,
-    mutateAction
-  );
-
-  useEffect(() => {
-    const vehicleCharacterId = entry.id;
-    return () => {
-      flushVehicleHp(vehicleCharacterId);
-    };
-  }, [entry.id, flushVehicleHp]);
+  const hp = useHoldingCurrentHpDraft(entry.currentHp, entry.effectiveMaxHp);
 
   const [notesDraft, setNotesDraft] = useState(entry.notes ?? "");
   const notesRef = useRef(entry.notes ?? "");
@@ -127,6 +118,17 @@ export function VehicleDetailModal({
   const [passengerId, setPassengerId] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const hpSave = useHoldingCurrentHpSave({
+    hpSaveWouldSend: hp.draft.hpSaveWouldSend,
+    noteSaved: hp.noteSaved,
+    write: (currentHp) =>
+      updateCharacterVehicleEntry(characterId, entry.id, {
+        action: "setHp",
+        currentHp,
+      }),
+    mutate: () => mutateAction(),
+    setError: setActionError,
+  });
 
   const imageKey = entry.vehicle?.imageKey ?? null;
   const imageEntries = useMemo(
@@ -262,10 +264,10 @@ export function VehicleDetailModal({
     };
   }, [entry, isOpen, resolveGiveRecipientsAction]);
 
-  const handleClose = () => {
-    flushVehicleHp(entry.id);
-    onCloseAction();
-  };
+  const readiness = getDerivedVehicleStatus({
+    currentHp: hp.draft.displayedHp,
+    isBeyondRepair: entry.isBeyondRepair,
+  });
 
   const runAction = async (label: string, action: () => Promise<void>) => {
     setBusyAction(label);
@@ -331,7 +333,6 @@ export function VehicleDetailModal({
       return;
     }
     await runAction("transfer", async () => {
-      flushVehicleHp(entry.id);
       await transferCharacterVehicle(characterId, entry.id, {
         toCharacterId: recipientId,
       });
@@ -341,7 +342,6 @@ export function VehicleDetailModal({
   };
 
   const handleRemove = async () => {
-    flushVehicleHp(entry.id);
     await runAction("remove", async () => {
       await deleteCharacterVehicleEntry(characterId, entry.id);
       setRemoveConfirmOpen(false);
@@ -354,7 +354,7 @@ export function VehicleDetailModal({
   return (
     <ModalShell
       isOpen
-      onClose={handleClose}
+      onClose={onCloseAction}
       title="Vehicle details"
       titleId="vehicle-detail-modal-title"
       maxWidthClass="max-w-2xl"
@@ -367,9 +367,9 @@ export function VehicleDetailModal({
                 {displayName}
               </h3>
               <span
-                className={`rounded-full border px-2 py-0.5 text-xs ${statusClassName(entry)}`}
+                className={`rounded-full border px-2 py-0.5 text-xs ${statusClassName(readiness)}`}
               >
-                {VEHICLE_STATUS_LABELS[entry.derivedStatus]}
+                {VEHICLE_STATUS_LABELS[readiness]}
               </span>
               {isActive ? (
                 <span className="rounded-full border border-paleBlue px-2 py-0.5 text-xs text-paleBlue">
@@ -425,11 +425,15 @@ export function VehicleDetailModal({
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <CurrentHpAdjustRow
-            currentHp={entry.currentHp}
-            maxHp={entry.effectiveMaxHp}
-            disabled={busyAction != null}
-            onAdjust={(amount) => {
-              adjustVehicleHp(entry.id, amount);
+            currentHp={hp.draft.displayedHp}
+            maxHp={hp.draft.effectiveMaxHp}
+            editable
+            disabled={busyAction != null || hpSave.saving}
+            dirty={hp.draft.hpSaveWouldSend != null}
+            onAdjust={hp.adjust}
+            onCancel={hp.cancel}
+            onSave={() => {
+              void hpSave.save();
             }}
           />
           <DetailRow label="Effective max HP" value={entry.effectiveMaxHp} />

@@ -26,11 +26,16 @@ import { BotHoldingTracksSection } from "@/app/components/character/BotHoldingTr
 import type { BotAttributeRoll } from "@/app/lib/botAttributeRoll";
 import type { BotCombatValue } from "@/app/lib/botCombat";
 import type { RollPrivacyOptions } from "@/app/lib/roll-privacy";
+import { InitiativeOrderModal } from "@/app/components/combat/InitiativeOrderModal";
 import { BotPlacementSection } from "@/app/components/character/BotPlacementSection";
 import { BotSpeedReadout } from "@/app/components/character/BotSpeedReadout";
+import { botCondition } from "@/app/lib/botTracks";
 import { formatWeightKgForDisplay } from "@/app/lib/carryWeightUtils";
 import { DangerConfirmModal } from "@/app/components/shared/DangerConfirmModal";
 import type { BotHolding } from "@/app/lib/types/bot";
+import type { GameDetail } from "@/app/lib/types/game";
+import { useHoldingCurrentHpDraft } from "@/hooks/use-holding-current-hp-draft";
+import { useHoldingCurrentHpSave } from "@/hooks/use-holding-current-hp-save";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import {
   removeCharacterBotHolding,
@@ -54,6 +59,9 @@ type BotDetailModalProps = {
   rollPrivacy?: RollPrivacyOptions;
   resolveGiveRecipientsAction?: () => Promise<SelectDropdownOption[]>;
   onEditUniqueAction?: () => void;
+  initiativeGameDetails?: GameDetail[];
+  initiativeGamesLoading?: boolean;
+  onInitiativeRegisteredAction?: () => void | Promise<void>;
 };
 
 export function BotDetailModal(props: BotDetailModalProps) {
@@ -78,6 +86,9 @@ function BotDetailModalBody({
   rollPrivacy = { allowPrivateRoll: false, defaultPrivateRoll: false },
   resolveGiveRecipientsAction,
   onEditUniqueAction,
+  initiativeGameDetails = [],
+  initiativeGamesLoading = false,
+  onInitiativeRegisteredAction,
 }: BotDetailModalProps & { holding: BotHolding }) {
   const [nickname, setNickname] = useState(holding.customName ?? "");
   const [notes, setNotes] = useState(holding.notes ?? "");
@@ -92,6 +103,23 @@ function BotDetailModalBody({
     null
   );
   const [initiativeOpen, setInitiativeOpen] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const [orderGameId, setOrderGameId] = useState<string | null>(null);
+  const hp = useHoldingCurrentHpDraft(
+    holding.currentHp,
+    holding.effectiveMaxHp
+  );
+  const hpSave = useHoldingCurrentHpSave({
+    hpSaveWouldSend: hp.draft.hpSaveWouldSend,
+    noteSaved: hp.noteSaved,
+    write: (currentHp) =>
+      updateCharacterBotHolding(characterId, holding.id, {
+        action: "setHp",
+        currentHp,
+      }),
+    mutate: () => mutateAction(),
+    setError,
+  });
   const [recipientId, setRecipientId] = useState("");
   const [recipients, setRecipients] = useState<SelectDropdownOption[]>([]);
   const [recipientsLoading, setRecipientsLoading] = useState(false);
@@ -179,6 +207,14 @@ function BotDetailModalBody({
   };
 
   const canRoll = !readOnly && gameId != null && gameId.length > 0;
+  const shownCondition = botCondition(
+    holding.isBeyondRepair,
+    readOnly ? holding.currentHp : hp.draft.displayedHp
+  );
+  const openInitiativeOrder = (initialGameId: string) => {
+    setOrderGameId(initialGameId);
+    setOrderOpen(true);
+  };
 
   return (
     <>
@@ -197,9 +233,9 @@ function BotDetailModalBody({
                   {holding.displayName}
                 </h3>
                 <span
-                  className={`text-xs ${botConditionClassName(holding.condition, "dark")}`}
+                  className={`text-xs ${botConditionClassName(shownCondition, "dark")}`}
                 >
-                  {botConditionLabel(holding.condition)}
+                  {botConditionLabel(shownCondition)}
                 </span>
               </div>
               {holding.customName && holding.bot?.name ? (
@@ -224,19 +260,43 @@ function BotDetailModalBody({
             ) : null}
           </div>
 
+          {canRoll && gameId != null ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                type="button"
+                variant="semanticWarningOutline"
+                className="w-full"
+                disabled={!holding.mayRoll}
+                onClick={() => setInitiativeOpen(true)}
+              >
+                Roll initiative
+              </Button>
+              <Button
+                type="button"
+                variant="semanticSafeOutline"
+                className="w-full"
+                disabled={initiativeGamesLoading}
+                title={initiativeGamesLoading ? "Loading games…" : undefined}
+                onClick={() => openInitiativeOrder(gameId)}
+              >
+                Show Initiative Order
+              </Button>
+            </div>
+          ) : null}
+
           <div className="grid gap-3 sm:grid-cols-2">
             <CurrentHpAdjustRow
-              currentHp={holding.currentHp}
-              maxHp={holding.effectiveMaxHp}
-              disabled={locked}
-              onAdjust={(amount) => {
-                void save(
-                  {
-                    action: "setHp",
-                    currentHp: holding.currentHp + amount,
-                  },
-                  "Failed to update HP"
-                );
+              currentHp={readOnly ? holding.currentHp : hp.draft.displayedHp}
+              maxHp={
+                readOnly ? holding.effectiveMaxHp : hp.draft.effectiveMaxHp
+              }
+              editable={!readOnly}
+              disabled={locked || hpSave.saving}
+              dirty={hp.draft.hpSaveWouldSend != null}
+              onAdjust={hp.adjust}
+              onCancel={hp.cancel}
+              onSave={() => {
+                void hpSave.save();
               }}
             />
             <div className="rounded-md border border-white/15 bg-white/5 px-3 py-2">
@@ -293,18 +353,6 @@ function BotDetailModalBody({
               </div>
             </div>
           </div>
-
-          {canRoll ? (
-            <Button
-              type="button"
-              variant="semanticWarningOutline"
-              fullWidth={false}
-              disabled={!holding.mayRoll}
-              onClick={() => setInitiativeOpen(true)}
-            >
-              Roll initiative
-            </Button>
-          ) : null}
 
           <BotHoldingTracksSection
             holding={holding}
@@ -512,6 +560,23 @@ function BotDetailModalBody({
           gameId={gameId}
           rollPrivacy={rollPrivacy}
           onClose={() => setInitiativeOpen(false)}
+          onRegistered={onInitiativeRegisteredAction}
+          onShowInitiative={() => {
+            setInitiativeOpen(false);
+            openInitiativeOrder(gameId);
+          }}
+        />
+      ) : null}
+      {orderOpen ? (
+        <InitiativeOrderModal
+          isOpen
+          zIndexClass="z-[80]"
+          onClose={() => {
+            setOrderOpen(false);
+            setOrderGameId(null);
+          }}
+          gameDetails={initiativeGameDetails}
+          initialGameId={orderGameId}
         />
       ) : null}
       {rollingAttribute != null && gameId != null && gameId.length > 0 ? (
