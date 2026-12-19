@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/app/components/shared/Button";
+import { BotRollCue } from "@/app/components/character/BotRollCue";
 import {
   BOT_COMBAT_LABELS,
   BOT_COMBAT_VALUES,
@@ -81,31 +81,18 @@ export function BotCombatSection({
             pool == null
               ? String(holding.combat[combat])
               : `${holding.combat[combat]} · ${pool} dice`;
-          return enabled ? (
-            <Button
+          return (
+            <BotRollCue
               key={combat}
-              type="button"
-              variant="modalBrowseListRow"
-              aria-label={`Roll ${BOT_COMBAT_LABELS[combat]}`}
-              onClick={() => onRoll(combat)}
+              rollable={enabled}
+              ariaLabel={`Roll ${BOT_COMBAT_LABELS[combat]}`}
+              onRoll={() => onRoll(combat)}
             >
-              <span className="flex min-w-0 flex-1 flex-col items-start">
-                <span className="text-[11px] uppercase tracking-wider text-white/60">
-                  {BOT_COMBAT_LABELS[combat]}
-                </span>
-                <span className="text-sm text-white">{summary}</span>
-              </span>
-            </Button>
-          ) : (
-            <div
-              key={combat}
-              className="rounded-md border border-white/10 bg-white/5 px-3 py-2"
-            >
-              <div className="text-[11px] uppercase tracking-wider text-white/60">
+              <span className="text-[11px] uppercase tracking-wider text-white/60">
                 {BOT_COMBAT_LABELS[combat]}
-              </div>
-              <div className="text-sm text-white">{summary}</div>
-            </div>
+              </span>
+              <span className="text-sm text-white">{summary}</span>
+            </BotRollCue>
           );
         })}
       </div>

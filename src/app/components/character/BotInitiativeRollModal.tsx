@@ -21,12 +21,17 @@ export function BotInitiativeRollModal({
   gameId,
   rollPrivacy,
   onClose,
+  onRegistered,
+  onShowInitiative,
 }: {
   holding: BotHolding;
   characterId: string;
   gameId: string;
   rollPrivacy: RollPrivacyOptions;
   onClose: () => void;
+  onRegistered?: () => void | Promise<void>;
+  /** Closes this roll and opens the initiative order for the game just rolled. */
+  onShowInitiative?: () => void;
 }) {
   const [face, setFace] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +65,11 @@ export function BotInitiativeRollModal({
         results: [rolled],
         botCharacterId: holding.id,
       });
+      try {
+        await onRegistered?.();
+      } catch {
+        // The roll is already registered. Opening the order can refresh it.
+      }
       setFace(rolled);
     } catch (rollError) {
       setFace(null);
@@ -81,18 +91,30 @@ export function BotInitiativeRollModal({
       zIndexClass="z-[70]"
       footer={
         <div className="flex gap-3">
-          <Button
-            type="button"
-            variant="modalFooterPrimary"
-            fullWidth={false}
-            className="flex-1"
-            disabled={!holding.mayRoll || submitting || face != null}
-            onClick={() => {
-              void handleRoll();
-            }}
-          >
-            {submitting ? "Registering…" : "Roll initiative"}
-          </Button>
+          {face != null && onShowInitiative ? (
+            <Button
+              type="button"
+              variant="semanticSafeOutline"
+              fullWidth={false}
+              className="flex-1"
+              onClick={onShowInitiative}
+            >
+              Show initiative
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="modalFooterPrimary"
+              fullWidth={false}
+              className="flex-1"
+              disabled={!holding.mayRoll || submitting || face != null}
+              onClick={() => {
+                void handleRoll();
+              }}
+            >
+              {submitting ? "Registering…" : "Roll initiative"}
+            </Button>
+          )}
           <Button
             type="button"
             variant="modalFooterSecondary"

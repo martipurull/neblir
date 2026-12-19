@@ -17,6 +17,7 @@ import { SignedRemoteImage } from "@/app/components/shared/SignedRemoteImage";
 import type { RollPrivacyOptions } from "@/app/lib/roll-privacy";
 import type { CharacterDetail } from "@/app/lib/types/character";
 import type { BotHolding } from "@/app/lib/types/bot";
+import type { GameDetail } from "@/app/lib/types/game";
 import { isGiveItemRecipientInGame } from "@/app/lib/gmUtils";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import { getGameById } from "@/lib/api/game";
@@ -39,6 +40,9 @@ function BotsSectionContent({
   allowUniqueCreate = false,
   viewerUserId = null,
   rollPrivacy = { allowPrivateRoll: false, defaultPrivateRoll: false },
+  initiativeGameDetails = [],
+  initiativeGamesLoading = false,
+  onInitiativeRegisteredAction,
 }: {
   character: CharacterDetail;
   mutate?: KeyedMutator<CharacterDetail | null>;
@@ -47,6 +51,9 @@ function BotsSectionContent({
   allowUniqueCreate?: boolean;
   viewerUserId?: string | null;
   rollPrivacy?: RollPrivacyOptions;
+  initiativeGameDetails?: GameDetail[];
+  initiativeGamesLoading?: boolean;
+  onInitiativeRegisteredAction?: () => void | Promise<void>;
 }) {
   const [addOpen, setAddOpen] = useState(false);
   const [createUniqueOpen, setCreateUniqueOpen] = useState(false);
@@ -207,6 +214,9 @@ function BotsSectionContent({
           gameId={activeGameId}
           rollPrivacy={rollPrivacy}
           resolveGiveRecipientsAction={resolveGiveRecipients}
+          initiativeGameDetails={initiativeGameDetails}
+          initiativeGamesLoading={initiativeGamesLoading}
+          onInitiativeRegisteredAction={onInitiativeRegisteredAction}
         />
       ) : null}
     </div>
@@ -325,6 +335,9 @@ export function getBotsSection(
     allowUniqueCreate?: boolean;
     viewerUserId?: string | null;
     rollPrivacy?: RollPrivacyOptions;
+    initiativeGameDetails?: GameDetail[];
+    initiativeGamesLoading?: boolean;
+    onInitiativeRegisteredAction?: () => void | Promise<void>;
   }
 ): CharacterSectionSlide {
   const count = character.bots?.length ?? 0;
@@ -341,6 +354,9 @@ export function getBotsSection(
         allowUniqueCreate={options?.allowUniqueCreate}
         viewerUserId={options?.viewerUserId}
         rollPrivacy={options?.rollPrivacy}
+        initiativeGameDetails={options?.initiativeGameDetails}
+        initiativeGamesLoading={options?.initiativeGamesLoading}
+        onInitiativeRegisteredAction={options?.onInitiativeRegisteredAction}
       />
     ),
   };
