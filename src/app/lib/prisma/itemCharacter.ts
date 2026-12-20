@@ -7,7 +7,10 @@ import type {
   UniqueItem,
 } from "@prisma/client";
 import type { UniqueItemCreate } from "@/app/lib/types/item";
-import { ITEM_LOCATION_CARRIED } from "@/app/lib/constants/inventory";
+import {
+  carriedHoldingWrite,
+  MAX_ITEM_HOLDING_COUNT,
+} from "@/app/lib/constants/inventory";
 import { readBotActionList } from "@/app/lib/botActions";
 import type { BotAction } from "@/app/lib/types/botAction";
 import {
@@ -20,38 +23,74 @@ import {
   buildStandaloneResolvedItem,
 } from "./uniqueItem";
 
-export async function addOrIncrementItemCharacter(
+export class AddItemCopiesError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 409
+  ) {
+    super(message);
+    this.name = "AddItemCopiesError";
+  }
+}
+
+async function refuseUniqueItemCopies(itemId: string, count: number) {
+  if (count > 1) {
+    throw new AddItemCopiesError("A unique item can only be added once.", 400);
+  }
+  const held = await prisma.itemCharacter.findFirst({
+    where: { sourceType: "UNIQUE_ITEM", itemId },
+  });
+  if (held) {
+    throw new AddItemCopiesError(
+      "That unique item is already in an inventory.",
+      409
+    );
+  }
+}
+
+/**
+ * Creates `count` fresh copies on the character: carried, Functional, full
+ * charges, no nickname. Holdings the character already has stay as they are.
+ * A unique item gets one copy, and only when it has no holding yet.
+ */
+export async function addItemCopies(
   characterId: string,
   sourceType: ItemSourceType,
   itemId: string,
   options?: {
+    count?: number;
     initialCurrentUsesMax?: number | null;
-    quantity?: number;
   }
 ) {
-  const quantity = options?.quantity ?? 1;
-  const existing = await prisma.itemCharacter.findFirst({
-    where: { characterId, sourceType, itemId },
-  });
-  if (existing) {
-    return prisma.itemCharacter.update({
-      where: { id: existing.id },
-      data: { quantity: { increment: quantity } },
-    });
+  const count = options?.count ?? 1;
+  if (!Number.isInteger(count) || count < 1 || count > MAX_ITEM_HOLDING_COUNT) {
+    throw new AddItemCopiesError(
+      `Quantity must be from 1 to ${MAX_ITEM_HOLDING_COUNT}.`,
+      400
+    );
+  }
+  if (sourceType === "UNIQUE_ITEM") {
+    await refuseUniqueItemCopies(itemId, count);
   }
   const maxUses =
     options?.initialCurrentUsesMax !== undefined
       ? options.initialCurrentUsesMax
       : await getMaxUsesForItem(sourceType, itemId);
-  return prisma.itemCharacter.create({
-    data: {
-      characterId,
-      sourceType,
-      itemId,
-      quantity,
-      currentUses: maxUses ?? 0,
-      itemLocation: ITEM_LOCATION_CARRIED,
-    },
+  const copy = {
+    characterId,
+    sourceType,
+    itemId,
+    quantity: 1,
+    currentUses: maxUses ?? 0,
+    isEquipped: false,
+    equipSlots: [],
+    botEquipSlots: [],
+    customName: null,
+    status: "FUNCTIONAL",
+    ...carriedHoldingWrite(),
+  } satisfies Prisma.ItemCharacterCreateManyInput;
+  return prisma.itemCharacter.createMany({
+    data: Array.from({ length: count }, () => copy),
   });
 }
 

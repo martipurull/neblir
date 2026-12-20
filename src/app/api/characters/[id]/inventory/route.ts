@@ -1,5 +1,6 @@
 import {
-  addOrIncrementItemCharacter,
+  AddItemCopiesError,
+  addItemCopies,
   getCharacterInventory,
 } from "@/app/lib/prisma/itemCharacter";
 import { addToInventorySchema } from "@/app/lib/types/item";
@@ -121,12 +122,15 @@ export const POST = auth(async (request: AuthNextRequest, { params }) => {
       }
     }
 
-    await addOrIncrementItemCharacter(id, data.sourceType, data.itemId, {
-      quantity: data.quantity ?? 1,
+    await addItemCopies(id, data.sourceType, data.itemId, {
+      count: data.quantity,
     });
 
     return NextResponse.json("Item added to inventory", { status: 201 });
   } catch (error) {
+    if (error instanceof AddItemCopiesError) {
+      return errorResponse(error.message, error.status);
+    }
     logger.error({
       method: "POST",
       route: "/api/characters/[id]/inventory",

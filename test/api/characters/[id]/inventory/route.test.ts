@@ -1,36 +1,42 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as ItemCharacterPrisma from "@/app/lib/prisma/itemCharacter";
 import {
   invokeRoute,
   makeAuthedRequest,
   makeParams,
   makeUnauthedRequest,
 } from "../../../helpers";
+import { createItemHoldingStore } from "../../../itemHoldingStore";
 
-const characterBelongsToUserMock = vi.fn();
+const store = createItemHoldingStore();
+const userHasPlayControlMock = vi.fn();
 const getCharacterInventoryMock = vi.fn();
-const addOrIncrementItemCharacterMock = vi.fn();
-const safeParseMock = vi.fn();
 
-vi.mock("@/app/lib/prisma/characterUser", () => ({
-  characterBelongsToUser: characterBelongsToUserMock,
-}));
+vi.mock("@/app/lib/prisma/client", () => ({ prisma: store.prisma }));
 
 vi.mock("@/app/lib/prisma/gameCharacter", () => ({
-  userHasPlayControl: characterBelongsToUserMock,
+  userHasPlayControl: userHasPlayControlMock,
 }));
 
-vi.mock("@/app/lib/prisma/itemCharacter", () => ({
+vi.mock("@/app/lib/prisma/itemCharacter", async (importOriginal) => ({
+  ...(await importOriginal<typeof ItemCharacterPrisma>()),
   getCharacterInventory: getCharacterInventoryMock,
-  addOrIncrementItemCharacter: addOrIncrementItemCharacterMock,
 }));
 
-vi.mock("@/app/lib/types/item", () => ({
-  addToInventorySchema: { safeParse: safeParseMock },
-}));
+async function postInventory(body: unknown, userId = "user-1") {
+  const { POST } = await import("@/app/api/characters/[id]/inventory/route");
+  return invokeRoute(
+    POST,
+    makeAuthedRequest(body, userId),
+    makeParams({ id: "char-1" })
+  );
+}
 
 describe("/api/characters/[id]/inventory handlers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    store.reset();
+    store.state.items.set("grenade", { id: "grenade", maxUses: 3 });
   });
 
   it("GET returns 401 when unauthenticated", async () => {
@@ -44,7 +50,7 @@ describe("/api/characters/[id]/inventory handlers", () => {
   });
 
   it("GET returns 403 when character is not owned", async () => {
-    characterBelongsToUserMock.mockResolvedValue(false);
+    userHasPlayControlMock.mockResolvedValue(false);
     const { GET } = await import("@/app/api/characters/[id]/inventory/route");
     const response = await invokeRoute(
       GET,
@@ -55,7 +61,7 @@ describe("/api/characters/[id]/inventory handlers", () => {
   });
 
   it("GET returns 200 with inventory on success", async () => {
-    characterBelongsToUserMock.mockResolvedValue(true);
+    userHasPlayControlMock.mockResolvedValue(true);
     getCharacterInventoryMock.mockResolvedValue([{ id: "ic-1" }]);
     const { GET } = await import("@/app/api/characters/[id]/inventory/route");
 
@@ -68,71 +74,194 @@ describe("/api/characters/[id]/inventory handlers", () => {
     await expect(response.json()).resolves.toEqual([{ id: "ic-1" }]);
   });
 
+  it("POST returns 401 when unauthenticated", async () => {
+    const { POST } = await import("@/app/api/characters/[id]/inventory/route");
+    const response = await invokeRoute(
+      POST,
+      makeUnauthedRequest({ sourceType: "GLOBAL_ITEM", itemId: "grenade" }),
+      makeParams({ id: "char-1" })
+    );
+    expect(response.status).toBe(401);
+    expect(store.state.holdings).toEqual([]);
+  });
+
+  it("POST returns 403 without play control and writes nothing", async () => {
+    userHasPlayControlMock.mockResolvedValue(false);
+    const response = await postInventory({
+      sourceType: "GLOBAL_ITEM",
+      itemId: "grenade",
+    });
+    expect(response.status).toBe(403);
+    expect(store.state.holdings).toEqual([]);
+  });
+
   it("POST returns 400 on invalid body", async () => {
-    characterBelongsToUserMock.mockResolvedValue(true);
-    safeParseMock.mockReturnValue({
-      data: undefined,
-      error: { issues: [{ message: "invalid item payload" }] },
-    });
-    const { POST } = await import("@/app/api/characters/[id]/inventory/route");
-
-    const response = await invokeRoute(
-      POST,
-      makeAuthedRequest({ bad: true }, "user-1"),
-      makeParams({ id: "char-1" })
-    );
+    userHasPlayControlMock.mockResolvedValue(true);
+    const response = await postInventory({ bad: true });
     expect(response.status).toBe(400);
+    expect(store.state.holdings).toEqual([]);
   });
 
-  it("POST returns 201 on success", async () => {
-    characterBelongsToUserMock.mockResolvedValue(true);
-    safeParseMock.mockReturnValue({
-      data: { sourceType: "GLOBAL_ITEM", itemId: "item-1" },
-      error: undefined,
-    });
-    addOrIncrementItemCharacterMock.mockResolvedValue({ id: "ic-1" });
-    const { POST } = await import("@/app/api/characters/[id]/inventory/route");
-
-    const response = await invokeRoute(
-      POST,
-      makeAuthedRequest(
-        { sourceType: "GLOBAL_ITEM", itemId: "item-1" },
-        "user-1"
-      ),
-      makeParams({ id: "char-1" })
-    );
-    expect(response.status).toBe(201);
-    expect(addOrIncrementItemCharacterMock).toHaveBeenCalledWith(
-      "char-1",
-      "GLOBAL_ITEM",
-      "item-1",
-      { quantity: 1 }
-    );
+  it("POST rejects a quantity of 0 or 100 and writes nothing", async () => {
+    userHasPlayControlMock.mockResolvedValue(true);
+    for (const quantity of [0, 100]) {
+      const response = await postInventory({
+        sourceType: "GLOBAL_ITEM",
+        itemId: "grenade",
+        quantity,
+      });
+      expect(response.status).toBe(400);
+    }
+    expect(store.state.holdings).toEqual([]);
   });
 
-  it("POST passes quantity when provided", async () => {
-    characterBelongsToUserMock.mockResolvedValue(true);
-    safeParseMock.mockReturnValue({
-      data: { sourceType: "GLOBAL_ITEM", itemId: "item-1", quantity: 5 },
-      error: undefined,
+  it("POST creates one carried, Functional copy with full charges by default", async () => {
+    userHasPlayControlMock.mockResolvedValue(true);
+    const response = await postInventory({
+      sourceType: "GLOBAL_ITEM",
+      itemId: "grenade",
     });
-    addOrIncrementItemCharacterMock.mockResolvedValue({ id: "ic-1" });
-    const { POST } = await import("@/app/api/characters/[id]/inventory/route");
-
-    const response = await invokeRoute(
-      POST,
-      makeAuthedRequest(
-        { sourceType: "GLOBAL_ITEM", itemId: "item-1", quantity: 5 },
-        "user-1"
-      ),
-      makeParams({ id: "char-1" })
-    );
     expect(response.status).toBe(201);
-    expect(addOrIncrementItemCharacterMock).toHaveBeenCalledWith(
-      "char-1",
-      "GLOBAL_ITEM",
-      "item-1",
-      { quantity: 5 }
-    );
+    expect(store.holdingsOf("char-1")).toEqual([
+      expect.objectContaining({
+        sourceType: "GLOBAL_ITEM",
+        itemId: "grenade",
+        quantity: 1,
+        currentUses: 3,
+        status: "FUNCTIONAL",
+        customName: null,
+        itemLocation: "carried",
+        stashGameId: null,
+        isEquipped: false,
+        equipSlots: [],
+      }),
+    ]);
+  });
+
+  it("POST passes quantity as that many fresh carried copies", async () => {
+    userHasPlayControlMock.mockResolvedValue(true);
+    const response = await postInventory({
+      sourceType: "GLOBAL_ITEM",
+      itemId: "grenade",
+      quantity: 5,
+    });
+    expect(response.status).toBe(201);
+    const copies = store.holdingsOf("char-1");
+    expect(copies).toHaveLength(5);
+    expect(new Set(copies.map((copy) => copy.id)).size).toBe(5);
+    for (const copy of copies) {
+      expect(copy).toMatchObject({
+        quantity: 1,
+        currentUses: 3,
+        status: "FUNCTIONAL",
+        customName: null,
+        itemLocation: "carried",
+      });
+    }
+  });
+
+  it("POST accepts 99 copies", async () => {
+    userHasPlayControlMock.mockResolvedValue(true);
+    const response = await postInventory({
+      sourceType: "GLOBAL_ITEM",
+      itemId: "grenade",
+      quantity: 99,
+    });
+    expect(response.status).toBe(201);
+    expect(store.holdingsOf("char-1")).toHaveLength(99);
+  });
+
+  it("POST leaves an existing stashed, damaged, nicknamed copy as it was", async () => {
+    userHasPlayControlMock.mockResolvedValue(true);
+    const stashed = store.seedHolding({
+      characterId: "char-1",
+      sourceType: "GLOBAL_ITEM",
+      itemId: "grenade",
+      itemLocation: "Indira's Flat",
+      stashGameId: "game-1",
+      status: "DAMAGED",
+      customName: "Dud",
+      currentUses: 0,
+    });
+    const before = { ...stashed };
+
+    const response = await postInventory({
+      sourceType: "GLOBAL_ITEM",
+      itemId: "grenade",
+      quantity: 2,
+    });
+    expect(response.status).toBe(201);
+    const holdings = store.holdingsOf("char-1");
+    expect(holdings).toHaveLength(3);
+    expect(holdings.find((row) => row.id === stashed.id)).toEqual(before);
+    expect(
+      holdings
+        .filter((row) => row.id !== stashed.id)
+        .map((row) => row.itemLocation)
+    ).toEqual(["carried", "carried"]);
+  });
+
+  it("POST returns 403 for someone else's unique item and writes nothing", async () => {
+    userHasPlayControlMock.mockResolvedValue(true);
+    store.seedUniqueItem({ id: "unique-1", ownerUserId: "someone-else" });
+    const response = await postInventory({
+      sourceType: "UNIQUE_ITEM",
+      itemId: "unique-1",
+    });
+    expect(response.status).toBe(403);
+    expect(store.state.holdings).toEqual([]);
+  });
+
+  it("POST adds one copy of an own unique item that has no holding", async () => {
+    userHasPlayControlMock.mockResolvedValue(true);
+    store.seedUniqueItem({ id: "unique-1", maxUsesOverride: 2 });
+    const response = await postInventory({
+      sourceType: "UNIQUE_ITEM",
+      itemId: "unique-1",
+    });
+    expect(response.status).toBe(201);
+    expect(store.holdingsOf("char-1")).toEqual([
+      expect.objectContaining({
+        sourceType: "UNIQUE_ITEM",
+        itemId: "unique-1",
+        currentUses: 2,
+      }),
+    ]);
+  });
+
+  it("POST refuses a unique item that already has a holding and writes nothing", async () => {
+    userHasPlayControlMock.mockResolvedValue(true);
+    store.seedUniqueItem({ id: "unique-1" });
+    store.seedHolding({
+      characterId: "char-1",
+      sourceType: "UNIQUE_ITEM",
+      itemId: "unique-1",
+    });
+
+    const response = await postInventory({
+      sourceType: "UNIQUE_ITEM",
+      itemId: "unique-1",
+    });
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      message: "That unique item is already in an inventory.",
+    });
+    expect(store.state.holdings).toHaveLength(1);
+  });
+
+  it("POST refuses more than one copy of a unique item and writes nothing", async () => {
+    userHasPlayControlMock.mockResolvedValue(true);
+    store.seedUniqueItem({ id: "unique-1" });
+
+    const response = await postInventory({
+      sourceType: "UNIQUE_ITEM",
+      itemId: "unique-1",
+      quantity: 2,
+    });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      message: "A unique item can only be added once.",
+    });
+    expect(store.state.holdings).toEqual([]);
   });
 });

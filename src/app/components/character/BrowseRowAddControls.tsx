@@ -3,15 +3,9 @@
 import { bumpNumericFieldValue } from "@/app/components/shared/bumpNumericFieldValue";
 import { Button } from "@/app/components/shared/Button";
 import { NumberField } from "@/app/components/shared/NumberField";
+import { MAX_ITEM_HOLDING_COUNT } from "@/app/lib/constants/inventory";
+import { parseItemHoldingCountInput } from "@/app/lib/itemHolding";
 import { useState } from "react";
-
-const MAX_ADD_QUANTITY = 10;
-
-function parseAddQuantity(raw: string): number {
-  const n = Number.parseInt(raw, 10);
-  if (!Number.isFinite(n) || n < 1) return 1;
-  return Math.min(n, MAX_ADD_QUANTITY);
-}
 
 type BrowseRowAddControlsProps = {
   itemName: string;
@@ -29,7 +23,7 @@ export function BrowseRowAddControls({
   const [expanded, setExpanded] = useState(false);
   const [qty, setQty] = useState("1");
 
-  const quantity = parseAddQuantity(qty);
+  const quantity = parseItemHoldingCountInput(qty);
   const busy = disabled || isAdding;
 
   const handlePlus = () => {
@@ -37,12 +31,12 @@ export function BrowseRowAddControls({
       setExpanded(true);
       return;
     }
-    setQty(bumpNumericFieldValue(qty, 1, 1, MAX_ADD_QUANTITY, 1));
+    setQty(bumpNumericFieldValue(qty, 1, 1, MAX_ITEM_HOLDING_COUNT, 1));
   };
 
   const handleMinus = () => {
-    const next = bumpNumericFieldValue(qty, -1, 1, MAX_ADD_QUANTITY, 1);
-    if (parseAddQuantity(next) <= 1) {
+    const next = bumpNumericFieldValue(qty, -1, 1, MAX_ITEM_HOLDING_COUNT, 1);
+    if (parseItemHoldingCountInput(next) <= 1) {
       setExpanded(false);
       setQty("1");
     } else {
@@ -78,14 +72,14 @@ export function BrowseRowAddControls({
             variant="dark"
             density="compact"
             min={1}
-            max={MAX_ADD_QUANTITY}
+            max={MAX_ITEM_HOLDING_COUNT}
             step={1}
             value={qty}
             disabled={busy}
             aria-label={`Quantity of ${itemName} to add`}
             onChange={setQty}
             onBlur={() => {
-              setQty(String(parseAddQuantity(qty)));
+              setQty(String(parseItemHoldingCountInput(qty)));
             }}
           />
           <Button

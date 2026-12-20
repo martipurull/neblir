@@ -12,16 +12,10 @@ import {
   SelectDropdown,
   type SelectDropdownOption,
 } from "@/app/components/shared/SelectDropdown";
+import { MAX_ITEM_HOLDING_COUNT } from "@/app/lib/constants/inventory";
+import { parseItemHoldingCountInput } from "@/app/lib/itemHolding";
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
 import { useCallback, useEffect, useState } from "react";
-
-const MAX_GIVE_QUANTITY = 999;
-
-function parseGiveQuantity(raw: string): number {
-  const n = Number.parseInt(raw, 10);
-  if (!Number.isFinite(n) || n < 1) return 1;
-  return Math.min(n, MAX_GIVE_QUANTITY);
-}
 
 type GiveItemSourceType = "GLOBAL_ITEM" | "CUSTOM_ITEM" | "UNIQUE_ITEM";
 
@@ -142,9 +136,12 @@ export function GiveItemToCharacterModal({
             }))
           : [];
 
+  const submitSourceType = lockedItem?.sourceType ?? sourceType;
+  const givesOneCopyOnly = submitSourceType === "UNIQUE_ITEM";
+  const giveCount = givesOneCopyOnly ? 1 : parseItemHoldingCountInput(quantity);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const submitSourceType = lockedItem?.sourceType ?? sourceType;
     const submitItemId = lockedItem?.itemId ?? itemId;
     if (!characterId || !submitItemId) {
       setError("Select a character and an item.");
@@ -157,7 +154,7 @@ export function GiveItemToCharacterModal({
         characterId,
         sourceType: submitSourceType,
         itemId: submitItemId,
-        quantity: parseGiveQuantity(quantity),
+        quantity: giveCount,
       });
       onSuccess?.();
       onClose();
@@ -264,8 +261,8 @@ export function GiveItemToCharacterModal({
           >
             {submitting
               ? "Giving…"
-              : parseGiveQuantity(quantity) > 1
-                ? `Give ${parseGiveQuantity(quantity)} items`
+              : giveCount > 1
+                ? `Give ${giveCount} items`
                 : "Give item"}
           </Button>
         </div>
@@ -336,7 +333,7 @@ export function GiveItemToCharacterModal({
           </>
         )}
 
-        {resolvedItemId ? (
+        {resolvedItemId && !givesOneCopyOnly ? (
           <ModalNumberField
             id="give-item-quantity"
             label="Quantity"
@@ -345,7 +342,7 @@ export function GiveItemToCharacterModal({
             disabled={submitting}
             required={false}
             min={1}
-            max={MAX_GIVE_QUANTITY}
+            max={MAX_ITEM_HOLDING_COUNT}
             step={1}
           />
         ) : null}

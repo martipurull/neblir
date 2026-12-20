@@ -3,6 +3,7 @@ import {
   itemAttributePathSchema,
   itemGeneralSkillSchema,
 } from "@/app/lib/itemModifierEnums";
+import { MAX_ITEM_HOLDING_COUNT } from "@/app/lib/constants/inventory";
 import { partialWithoutDefaults } from "@/app/lib/partialWithoutDefaults";
 import { botActionSchema } from "@/app/lib/types/botAction";
 import {
@@ -409,7 +410,13 @@ export type UniqueItemUpdateResponse = z.infer<
 export const addToInventorySchema = z.object({
   sourceType: itemSourceTypeSchema,
   itemId: z.string(),
-  quantity: z.number().int().min(1).max(999).optional().default(1),
+  quantity: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_ITEM_HOLDING_COUNT)
+    .optional()
+    .default(1),
 });
 
 // ---- API response schemas ----

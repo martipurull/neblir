@@ -10,6 +10,7 @@ import {
   holdingsShareStack,
   ItemHoldingCountError,
   itemHoldingStackKey,
+  parseItemHoldingCountInput,
   projectEquipPickerChoices,
   projectInventoryStackRows,
   readInventoryStackOpen,
@@ -212,6 +213,25 @@ describe("copiesForCount", () => {
     expect(() =>
       copiesForCount({ openedId: "a", holdings: stack, count: 100 })
     ).toThrow(ItemHoldingCountError);
+  });
+});
+
+describe("parseItemHoldingCountInput", () => {
+  it("reads a typed count from 1 to 99", () => {
+    expect(parseItemHoldingCountInput("5")).toBe(5);
+    expect(parseItemHoldingCountInput("99")).toBe(99);
+  });
+
+  it("caps a count above 99 at 99", () => {
+    expect(parseItemHoldingCountInput("100")).toBe(99);
+    expect(parseItemHoldingCountInput("999")).toBe(99);
+  });
+
+  it("falls back to 1 for an empty, zero, negative, or non-numeric count", () => {
+    expect(parseItemHoldingCountInput("")).toBe(1);
+    expect(parseItemHoldingCountInput("0")).toBe(1);
+    expect(parseItemHoldingCountInput("-3")).toBe(1);
+    expect(parseItemHoldingCountInput("abc")).toBe(1);
   });
 });
 

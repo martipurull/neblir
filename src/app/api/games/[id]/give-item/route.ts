@@ -1,4 +1,7 @@
-import { addOrIncrementItemCharacter } from "@/app/lib/prisma/itemCharacter";
+import {
+  AddItemCopiesError,
+  addItemCopies,
+} from "@/app/lib/prisma/itemCharacter";
 import { getGame } from "@/app/lib/prisma/game";
 import { characterIsInGame } from "@/app/lib/prisma/gameCharacter";
 import { addToInventorySchema } from "@/app/lib/types/item";
@@ -86,15 +89,16 @@ export const POST = auth(async (request: AuthNextRequest, { params }) => {
       }
     }
 
-    await addOrIncrementItemCharacter(characterId, sourceType, itemId, {
-      quantity: quantity ?? 1,
-    });
+    await addItemCopies(characterId, sourceType, itemId, { count: quantity });
 
     return NextResponse.json(
       { message: "Item given to character" },
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof AddItemCopiesError) {
+      return errorResponse(error.message, error.status);
+    }
     logger.error({
       method: "POST",
       route: "/api/games/[id]/give-item",

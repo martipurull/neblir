@@ -3,6 +3,7 @@ import {
   getInventoryEntryDisplayName,
   isItemCarried,
   isVehicleItemLocation,
+  MAX_ITEM_HOLDING_COUNT,
   parseBotItemLocation,
   parseVehicleMountedItemLocation,
 } from "@/app/lib/constants/inventory";
@@ -10,8 +11,12 @@ import { getEquippedInstanceCount } from "@/app/lib/equipUtils";
 import { foldSharedName } from "@/app/lib/sharedNameFold";
 import type { ItemStatus } from "@/app/lib/types/item";
 
-/** Highest count a move, gift, or discard may take from one Stack. */
-const MAX_ITEM_HOLDING_COUNT = 99;
+/** A count typed into a stepper, from 1 to 99. Anything unreadable is 1. */
+export function parseItemHoldingCountInput(raw: string): number {
+  const count = Number.parseInt(raw, 10);
+  if (!Number.isFinite(count) || count < 1) return 1;
+  return Math.min(count, MAX_ITEM_HOLDING_COUNT);
+}
 
 export class ItemHoldingCountError extends Error {
   constructor(message: string) {

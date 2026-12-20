@@ -2,7 +2,7 @@ import { getCharacter } from "@/app/lib/prisma/character";
 import { getCustomItem } from "@/app/lib/prisma/customItem";
 import { getGame, userIsInGame } from "@/app/lib/prisma/game";
 import {
-  addOrIncrementItemCharacter,
+  addItemCopies,
   getEffectiveMaxUsesForUniqueCreate,
 } from "@/app/lib/prisma/itemCharacter";
 import { getItem } from "@/app/lib/prisma/item";
@@ -101,12 +101,9 @@ export const POST = auth(async (request: AuthNextRequest, { params }) => {
 
     const initialCurrentUsesMax =
       await getEffectiveMaxUsesForUniqueCreate(parsedBody);
-    await addOrIncrementItemCharacter(
-      characterId,
-      "UNIQUE_ITEM",
-      uniqueItem.id,
-      { initialCurrentUsesMax }
-    );
+    await addItemCopies(characterId, "UNIQUE_ITEM", uniqueItem.id, {
+      initialCurrentUsesMax,
+    });
 
     return NextResponse.json({ id: uniqueItem.id }, { status: 201 });
   } catch (error) {

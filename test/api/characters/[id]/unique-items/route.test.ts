@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as UniqueItemPrisma from "@/app/lib/prisma/uniqueItem";
 import {
   invokeRoute,
   makeAuthedRequest,
   makeParams,
   makeUnauthedRequest,
 } from "../../../helpers";
+import { createItemHoldingStore } from "../../../itemHoldingStore";
 
+const store = createItemHoldingStore();
 const characterBelongsToUserMock = vi.fn();
 const getCharacterMock = vi.fn();
 const getCustomItemMock = vi.fn();
@@ -13,8 +16,8 @@ const getGameMock = vi.fn();
 const userIsInGameMock = vi.fn();
 const getItemMock = vi.fn();
 const createUniqueItemMock = vi.fn();
-const addOrIncrementItemCharacterMock = vi.fn();
-const getEffectiveMaxUsesForUniqueCreateMock = vi.fn();
+
+vi.mock("@/app/lib/prisma/client", () => ({ prisma: store.prisma }));
 
 vi.mock("@/app/lib/prisma/characterUser", () => ({
   characterBelongsToUser: characterBelongsToUserMock,
@@ -37,7 +40,8 @@ vi.mock("@/app/lib/prisma/item", () => ({
   getItem: getItemMock,
 }));
 
-vi.mock("@/app/lib/prisma/uniqueItem", () => ({
+vi.mock("@/app/lib/prisma/uniqueItem", async (importOriginal) => ({
+  ...(await importOriginal<typeof UniqueItemPrisma>()),
   createUniqueItem: createUniqueItemMock,
   prismaDataFromUniqueItemCreate: (
     ownerUserId: string,
@@ -50,18 +54,13 @@ vi.mock("@/app/lib/prisma/uniqueItem", () => ({
   }),
 }));
 
-vi.mock("@/app/lib/prisma/itemCharacter", () => ({
-  addOrIncrementItemCharacter: addOrIncrementItemCharacterMock,
-  getEffectiveMaxUsesForUniqueCreate: getEffectiveMaxUsesForUniqueCreateMock,
-}));
-
 describe("POST /api/characters/[id]/unique-items", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    store.reset();
+    store.state.items.set("item-1", { id: "item-1", maxUses: null });
     getCharacterMock.mockResolvedValue({ id: "char-1" });
     createUniqueItemMock.mockResolvedValue({ id: "unique-1" });
-    addOrIncrementItemCharacterMock.mockResolvedValue({ id: "ic-1" });
-    getEffectiveMaxUsesForUniqueCreateMock.mockResolvedValue(null);
   });
 
   it("returns 401 when unauthenticated", async () => {
@@ -176,18 +175,18 @@ describe("POST /api/characters/[id]/unique-items", () => {
         weightOverride: 0.05,
       })
     );
-    expect(getEffectiveMaxUsesForUniqueCreateMock).toHaveBeenCalledWith(
+    expect(store.state.holdings).toEqual([
       expect.objectContaining({
-        sourceType: "STANDALONE",
-        nameOverride: "Mysterious bracelet",
-      })
-    );
-    expect(addOrIncrementItemCharacterMock).toHaveBeenCalledWith(
-      "char-1",
-      "UNIQUE_ITEM",
-      "unique-1",
-      { initialCurrentUsesMax: null }
-    );
+        characterId: "char-1",
+        sourceType: "UNIQUE_ITEM",
+        itemId: "unique-1",
+        quantity: 1,
+        currentUses: 0,
+        status: "FUNCTIONAL",
+        customName: null,
+        itemLocation: "carried",
+      }),
+    ]);
     expect(userIsInGameMock).not.toHaveBeenCalled();
   });
 
@@ -278,18 +277,18 @@ describe("POST /api/characters/[id]/unique-items", () => {
         itemId: "item-1",
       })
     );
-    expect(addOrIncrementItemCharacterMock).toHaveBeenCalledWith(
-      "char-1",
-      "UNIQUE_ITEM",
-      "unique-1",
-      { initialCurrentUsesMax: null }
-    );
+    expect(store.state.holdings).toEqual([
+      expect.objectContaining({
+        characterId: "char-1",
+        sourceType: "UNIQUE_ITEM",
+        itemId: "unique-1",
+      }),
+    ]);
   });
 
-  it("passes effective max uses into inventory when maxUsesOverride is set", async () => {
+  it("creates the one holding with full charges when maxUsesOverride is set", async () => {
     characterBelongsToUserMock.mockResolvedValue(true);
     getItemMock.mockResolvedValue({ id: "item-1", name: "Knife" });
-    getEffectiveMaxUsesForUniqueCreateMock.mockResolvedValue(7);
     const { POST } =
       await import("@/app/api/characters/[id]/unique-items/route");
     const response = await invokeRoute(
@@ -305,13 +304,50 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(201);
-    expect(getEffectiveMaxUsesForUniqueCreateMock).toHaveBeenCalled();
-    expect(addOrIncrementItemCharacterMock).toHaveBeenCalledWith(
-      "char-1",
-      "UNIQUE_ITEM",
-      "unique-1",
-      { initialCurrentUsesMax: 7 }
+    expect(store.state.holdings).toEqual([
+      expect.objectContaining({ itemId: "unique-1", currentUses: 7 }),
+    ]);
+  });
+
+  it("uses the template's max uses as full charges when there is no override", async () => {
+    characterBelongsToUserMock.mockResolvedValue(true);
+    store.state.items.set("item-1", { id: "item-1", maxUses: 4 });
+    getItemMock.mockResolvedValue({ id: "item-1", name: "Knife" });
+    const { POST } =
+      await import("@/app/api/characters/[id]/unique-items/route");
+    const response = await invokeRoute(
+      POST,
+      makeAuthedRequest(
+        { sourceType: "GLOBAL_ITEM", itemId: "item-1" },
+        "user-1"
+      ),
+      makeParams({ id: "char-1" })
     );
+    expect(response.status).toBe(201);
+    expect(store.state.holdings).toEqual([
+      expect.objectContaining({ itemId: "unique-1", currentUses: 4 }),
+    ]);
+  });
+
+  it("returns 500 and creates no holding when creating the unique item fails", async () => {
+    characterBelongsToUserMock.mockResolvedValue(true);
+    createUniqueItemMock.mockRejectedValue(new Error("write failed"));
+    const { POST } =
+      await import("@/app/api/characters/[id]/unique-items/route");
+    const response = await invokeRoute(
+      POST,
+      makeAuthedRequest(
+        {
+          sourceType: "STANDALONE",
+          nameOverride: "Bracelet",
+          weightOverride: 0.1,
+        },
+        "user-1"
+      ),
+      makeParams({ id: "char-1" })
+    );
+    expect(response.status).toBe(500);
+    expect(store.state.holdings).toEqual([]);
   });
 
   it("returns 403 for CUSTOM_ITEM when user is not in template game", async () => {

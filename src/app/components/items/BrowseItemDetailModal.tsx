@@ -5,15 +5,9 @@ import type { ItemBrowseDetailFields } from "@/app/lib/types/itemBrowseDetail";
 import { ModalShell } from "@/app/components/shared/ModalShell";
 import { ModalNumberField } from "@/app/components/games/shared/ModalNumberField";
 import { Button } from "@/app/components/shared/Button";
+import { MAX_ITEM_HOLDING_COUNT } from "@/app/lib/constants/inventory";
+import { parseItemHoldingCountInput } from "@/app/lib/itemHolding";
 import { useState } from "react";
-
-const MAX_ADD_QUANTITY = 10;
-
-function parseAddQuantity(raw: string): number {
-  const n = Number.parseInt(raw, 10);
-  if (!Number.isFinite(n) || n < 1) return 1;
-  return Math.min(n, MAX_ADD_QUANTITY);
-}
 
 function BrowseItemDetailAddFooter({
   item,
@@ -39,14 +33,14 @@ function BrowseItemDetailAddFooter({
         disabled={isAdding}
         required={false}
         min={1}
-        max={MAX_ADD_QUANTITY}
+        max={MAX_ITEM_HOLDING_COUNT}
         step={1}
       />
       <Button
         type="button"
         variant="semanticSafeOutline"
         onClick={() => {
-          void onAddToInventory(item, parseAddQuantity(addQuantity));
+          void onAddToInventory(item, parseItemHoldingCountInput(addQuantity));
         }}
         disabled={isAdding}
         className="w-full"
