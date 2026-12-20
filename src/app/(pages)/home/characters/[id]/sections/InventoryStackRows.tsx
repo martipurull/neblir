@@ -2,17 +2,15 @@
 
 import { Button } from "@/app/components/shared/Button";
 import { formatWeightKgForDisplay } from "@/app/lib/carryWeightUtils";
+import { getInventoryEntryDisplayName } from "@/app/lib/constants/inventory";
 import type { InventoryLayoutRow } from "@/app/lib/itemHolding";
 import type { ItemCharacter } from "@/app/lib/types/character";
 import {
   InventoryHoldingRow,
+  inventoryGridClass,
   type CarriedHoldingRow,
   type HoldingRowShared,
 } from "./InventoryHoldingRow";
-
-const CARRIED_GRID = "grid grid-cols-[minmax(0,1fr)_2.5rem_3rem_4.5rem] gap-3";
-const STORED_GRID =
-  "grid grid-cols-[minmax(0,1fr)_2.5rem_3rem_minmax(5.5rem,11rem)] gap-3";
 
 type InventoryStackRowsProps = {
   characterId: string;
@@ -23,10 +21,6 @@ type InventoryStackRowsProps = {
   | { variant: "carried"; row: CarriedHoldingRow }
   | { variant: "stored"; row: HoldingRowShared }
 );
-
-function stackDisplayName(holding: ItemCharacter): string {
-  return holding.customName ?? holding.item?.name ?? "Unknown item";
-}
 
 function HoldingLayoutRow({
   holding,
@@ -62,7 +56,7 @@ function HoldingLayoutRow({
 }
 
 export function InventoryStackRows(props: InventoryStackRowsProps) {
-  const gridClass = props.variant === "stored" ? STORED_GRID : CARRIED_GRID;
+  const gridClass = inventoryGridClass(props.variant);
 
   return (
     <>
@@ -80,7 +74,7 @@ export function InventoryStackRows(props: InventoryStackRowsProps) {
 
         const first = layoutRow.holdings[0];
         if (!first) return null;
-        const name = stackDisplayName(first);
+        const name = getInventoryEntryDisplayName(first);
         const panelId = `inventory-stack-${props.characterId}-${encodeURIComponent(layoutRow.stackKey)}`;
         const toggle = () =>
           props.onToggleStack(layoutRow.stackKey, !layoutRow.open);

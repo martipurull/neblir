@@ -192,7 +192,7 @@ export function getCarriedInventory<T extends { itemLocation?: string | null }>(
 }
 
 /** Same label as inventory lists: custom name, then template name. */
-function getInventoryEntryDisplayName(entry: {
+export function getInventoryEntryDisplayName(entry: {
   customName?: string | null;
   item?: { name?: string | null } | null;
 }): string {

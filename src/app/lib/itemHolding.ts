@@ -1,5 +1,6 @@
 import { getInventoryEntryCarriedWeight } from "@/app/lib/carryWeightUtils";
 import {
+  getInventoryEntryDisplayName,
   isItemCarried,
   isVehicleItemLocation,
   parseBotItemLocation,
@@ -51,12 +52,10 @@ export type ItemHoldingSlotTypes = {
 };
 
 export type ItemHoldingLayoutMember = ItemHoldingStackMember & {
-  quantity?: number;
   item?: {
     name?: string | null;
     weight?: number | null;
     equipSlotTypes?: string[] | null;
-    maxUses?: number | null;
   } | null;
 };
 
@@ -155,13 +154,6 @@ function holdingMayJoinInventoryCardStack(
   return true;
 }
 
-function layoutDisplayName(holding: ItemHoldingLayoutMember): string {
-  const nickname = holding.customName?.trim() ?? "";
-  if (nickname.length > 0) return nickname;
-  const itemName = holding.item?.name?.trim() ?? "";
-  return itemName.length > 0 ? itemName : "Unknown item";
-}
-
 function rowAnchorHolding<T extends ItemHoldingLayoutMember>(
   row: InventoryLayoutRow<T>
 ): T | undefined {
@@ -174,8 +166,10 @@ function compareLayoutRows<T extends ItemHoldingLayoutMember>(
 ): number {
   const leftHolding = rowAnchorHolding(left);
   const rightHolding = rowAnchorHolding(right);
-  const leftName = leftHolding ? layoutDisplayName(leftHolding) : "";
-  const rightName = rightHolding ? layoutDisplayName(rightHolding) : "";
+  const leftName = leftHolding ? getInventoryEntryDisplayName(leftHolding) : "";
+  const rightName = rightHolding
+    ? getInventoryEntryDisplayName(rightHolding)
+    : "";
   const byName = leftName.localeCompare(rightName, undefined, {
     sensitivity: "base",
   });
