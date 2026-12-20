@@ -18,6 +18,14 @@ export function parseItemHoldingCountInput(raw: string): number {
   return Math.min(count, MAX_ITEM_HOLDING_COUNT);
 }
 
+/**
+ * A count typed into How many, from 1 to the Stack size and at most 99.
+ * Anything unreadable is 1.
+ */
+export function copyCountForStack(raw: string, stackSize: number): number {
+  return Math.min(parseItemHoldingCountInput(raw), Math.max(1, stackSize));
+}
+
 export class ItemHoldingCountError extends Error {
   constructor(message: string) {
     super(message);
@@ -120,6 +128,15 @@ function occupiesSlot(holding: {
   );
 }
 
+function isMountedOrInstalled(
+  itemLocation: string | null | undefined
+): boolean {
+  return (
+    parseVehicleMountedItemLocation(itemLocation) != null ||
+    parseBotItemLocation(itemLocation)?.place === "installed"
+  );
+}
+
 /** Trimmed nickname, or empty when the holding has none. */
 export function itemHoldingNickname(
   customName: string | null | undefined
@@ -157,8 +174,7 @@ function holdingMayJoinInventoryCardStack(
 ): boolean {
   if (occupiesSlot(holding)) return false;
   const location = holding.itemLocation;
-  if (parseVehicleMountedItemLocation(location)) return false;
-  if (parseBotItemLocation(location)?.place === "installed") return false;
+  if (isMountedOrInstalled(location)) return false;
   if (isItemCarried({ itemLocation: location })) return true;
   const trimmed = location?.trim() ?? "";
   if (isVehicleItemLocation(trimmed) || parseBotItemLocation(trimmed)) {
@@ -289,12 +305,21 @@ export function projectEquipPickerChoices<T extends ItemHoldingLayoutMember>(
   });
 }
 
-/** Two holdings form one Stack only when identity matches and neither occupies a slot. */
+/**
+ * Two holdings form one Stack only when identity matches and neither occupies
+ * a slot, a vehicle mount, or a bot install.
+ */
 export function holdingsShareStack(
   left: ItemHoldingStackMember,
   right: ItemHoldingStackMember
 ): boolean {
   if (occupiesSlot(left) || occupiesSlot(right)) return false;
+  if (
+    isMountedOrInstalled(left.itemLocation) ||
+    isMountedOrInstalled(right.itemLocation)
+  ) {
+    return false;
+  }
   return itemHoldingStackKey(left) === itemHoldingStackKey(right);
 }
 
@@ -312,6 +337,15 @@ function stackForOpened<T extends ItemHoldingStackMember>(
   return holdings.filter(
     (holding) => holding.id === opened.id || holdingsShareStack(opened, holding)
   );
+}
+
+/** Copies in the opened copy's Stack, counting it. 0 when it is no longer held. */
+export function stackSizeForCopy<T extends ItemHoldingStackMember>(
+  openedId: string,
+  holdings: readonly T[]
+): number {
+  const opened = holdings.find((holding) => holding.id === openedId);
+  return opened ? stackForOpened(opened, holdings).length : 0;
 }
 
 /**

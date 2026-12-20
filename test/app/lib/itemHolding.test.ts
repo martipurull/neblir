@@ -6,6 +6,7 @@ import {
 } from "@/app/lib/constants/inventory";
 import {
   copiesForCount,
+  copyCountForStack,
   expandItemHoldingStack,
   holdingsShareStack,
   ItemHoldingCountError,
@@ -14,6 +15,7 @@ import {
   projectEquipPickerChoices,
   projectInventoryStackRows,
   readInventoryStackOpen,
+  stackSizeForCopy,
   writeInventoryStackOpen,
   type InventoryStackOpenStorage,
   type ItemHoldingCopy,
@@ -162,6 +164,63 @@ describe("holdingsShareStack", () => {
         member({ id: "b", itemLocation: "Indira's Flat" })
       )
     ).toBe(false);
+  });
+
+  it("never stacks copies mounted on one vehicle or installed in one bot", () => {
+    const mounted = vehicleMountedItemLocation("rover");
+    expect(
+      holdingsShareStack(
+        member({ id: "a", itemLocation: mounted }),
+        member({ id: "b", itemLocation: mounted })
+      )
+    ).toBe(false);
+    const installed = botItemLocation("installed", "scout");
+    expect(
+      holdingsShareStack(
+        member({ id: "a", itemLocation: installed }),
+        member({ id: "b", itemLocation: installed })
+      )
+    ).toBe(false);
+  });
+});
+
+describe("stackSizeForCopy", () => {
+  const holdings = [
+    member({ id: "a" }),
+    member({ id: "b" }),
+    member({ id: "c", itemLocation: "Indira's Flat" }),
+    member({ id: "d", equipSlots: ["HAND"] }),
+  ];
+
+  it("counts the opened copy and every copy that shares its Stack", () => {
+    expect(stackSizeForCopy("a", holdings)).toBe(2);
+    expect(stackSizeForCopy("c", holdings)).toBe(1);
+  });
+
+  it("counts an equipped copy alone", () => {
+    expect(stackSizeForCopy("d", holdings)).toBe(1);
+  });
+
+  it("is 0 when the copy is no longer held", () => {
+    expect(stackSizeForCopy("gone", holdings)).toBe(0);
+  });
+});
+
+describe("copyCountForStack", () => {
+  it("reads a typed count up to the Stack size", () => {
+    expect(copyCountForStack("2", 5)).toBe(2);
+    expect(copyCountForStack("5", 5)).toBe(5);
+  });
+
+  it("caps the count at the Stack size and at 99", () => {
+    expect(copyCountForStack("8", 5)).toBe(5);
+    expect(copyCountForStack("150", 120)).toBe(99);
+  });
+
+  it("falls back to 1 for an empty, zero, or unreadable count", () => {
+    expect(copyCountForStack("", 5)).toBe(1);
+    expect(copyCountForStack("0", 5)).toBe(1);
+    expect(copyCountForStack("abc", 5)).toBe(1);
   });
 });
 

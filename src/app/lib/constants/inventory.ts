@@ -20,9 +20,6 @@ export function carriedHoldingWrite(): HoldingPlaceWrite {
   return holdingPlaceWrite(ITEM_LOCATION_CARRIED, null);
 }
 
-/** In-place stack quantity ceiling on a holding. */
-export const MAX_STACK_QUANTITY = 999;
-
 /** Highest count of copies one add, give, move, gift, or discard may take. */
 export const MAX_ITEM_HOLDING_COUNT = 99;
 

@@ -4,21 +4,26 @@ import { Button } from "@/app/components/shared/Button";
 import { FieldLabel } from "@/app/components/shared/FieldLabel";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
 import { TextField } from "@/app/components/shared/TextField";
+import { copyCountForStack } from "@/app/lib/itemHolding";
 import { useId, useMemo, useState } from "react";
+import { ItemDetailCopyCountField } from "./ItemDetailCopyCountField";
 
 const NEW_STASH_VALUE = "\u241fnew";
 
 type ItemDetailLocationSectionProps = {
   carried: boolean;
+  /** Copies in the opened copy's Stack, counting it. */
+  stackSize: number;
   stashNames: readonly string[];
-  onLeave: (stashName: string) => void;
-  onTakeWithYou: () => void;
+  onLeave: (stashName: string, count: number) => void;
+  onTakeWithYou: (count: number) => void;
   isSettingLocation: boolean;
   locationError: string | null;
 };
 
 export function ItemDetailLocationSection({
   carried,
+  stackSize,
   stashNames,
   onLeave,
   onTakeWithYou,
@@ -26,14 +31,17 @@ export function ItemDetailLocationSection({
   locationError,
 }: ItemDetailLocationSectionProps) {
   const stashFieldId = useId();
+  const countFieldId = useId();
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState("");
+  const [countDraft, setCountDraft] = useState("1");
   const [menuOpen, setMenuOpen] = useState(false);
   const [handledError, setHandledError] = useState(locationError);
   const [prevCarried, setPrevCarried] = useState(carried);
   const hasStashes = stashNames.length > 0;
   const trimmedDraft = draft.trim();
   const canLeave = trimmedDraft !== "";
+  const count = copyCountForStack(countDraft, stackSize);
   const stashOptions = useMemo(
     () => [
       { value: "", label: "Choose a stash" },
@@ -60,6 +68,7 @@ export function ItemDetailLocationSection({
 
   if (carried !== prevCarried) {
     setPrevCarried(carried);
+    setCountDraft("1");
     if (carried) {
       clearStashDraft();
     }
@@ -69,7 +78,7 @@ export function ItemDetailLocationSection({
 
   const leaveNewStash = () => {
     if (!canLeave || isSettingLocation) return;
-    onLeave(trimmedDraft);
+    onLeave(trimmedDraft, count);
   };
 
   return (
@@ -77,6 +86,13 @@ export function ItemDetailLocationSection({
       <span className="block text-xs font-medium uppercase tracking-wider text-white/70">
         Change location
       </span>
+      <ItemDetailCopyCountField
+        id={countFieldId}
+        stackSize={stackSize}
+        value={countDraft}
+        onChange={setCountDraft}
+        disabled={isSettingLocation}
+      />
       {carried ? (
         <div className="flex flex-col gap-2">
           {hasStashes ? (
@@ -104,7 +120,7 @@ export function ItemDetailLocationSection({
                   }
                   clearStashDraft();
                   if (value === "") return;
-                  onLeave(value);
+                  onLeave(value, count);
                 }}
               />
             </div>
@@ -146,7 +162,7 @@ export function ItemDetailLocationSection({
           type="button"
           variant="modalSubtleWhiteBorderBlock"
           fullWidth={false}
-          onClick={onTakeWithYou}
+          onClick={() => onTakeWithYou(count)}
           disabled={isSettingLocation}
         >
           {isSettingLocation ? "Updating…" : "Take with you"}

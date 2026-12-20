@@ -115,12 +115,16 @@ export type UpdateInventoryEntryBody =
   | { action: "equip"; slot?: EquipSlot }
   | { action: "unequip"; slot: EquipSlot }
   | { action: "unequipAll" }
-  | { action: "take" }
-  | { action: "leave"; placeName: string; gameId?: string | null }
+  | { action: "take"; count?: number }
+  | {
+      action: "leave";
+      placeName: string;
+      gameId?: string | null;
+      count?: number;
+    }
   | { action: "setCurrentUses"; currentUses: number }
   | { action: "decrementUse" }
   | { action: "setStatus"; status: ItemStatus }
-  | { action: "setQuantity"; quantity: number }
   | { action: "setCustomName"; customName: string | null };
 
 export async function updateCharacterInventoryEntry(
@@ -171,13 +175,19 @@ export async function updateCharacterInventoryEntry(
   return parsed.data;
 }
 
+/** Discards the opened copy first, then the oldest copies in its Stack. */
 export async function deleteCharacterInventoryEntry(
   characterId: string,
-  itemCharacterId: string
+  itemCharacterId: string,
+  count = 1
 ): Promise<void> {
   const response = await fetch(
     `/api/characters/${encodeURIComponent(characterId)}/inventory/${encodeURIComponent(itemCharacterId)}`,
-    { method: "DELETE" }
+    {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ count }),
+    }
   );
 
   if (!response.ok) {

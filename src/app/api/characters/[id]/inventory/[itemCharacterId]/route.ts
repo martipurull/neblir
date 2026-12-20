@@ -1,6 +1,6 @@
 import {
   ITEM_LOCATION_CARRIED,
-  MAX_STACK_QUANTITY,
+  MAX_ITEM_HOLDING_COUNT,
   carriedHoldingWrite,
   holdingPlaceWrite,
 } from "@/app/lib/constants/inventory";
@@ -13,7 +13,7 @@ import {
 import { getCharacter, updateCharacter } from "@/app/lib/prisma/character";
 import { prisma } from "@/app/lib/prisma/client";
 import {
-  deleteItemCharacter,
+  deleteItemCharacters,
   getCharacterInventory,
   getMaxUsesForItem,
   updateItemCharacter,
@@ -29,7 +29,7 @@ import { NextResponse } from "next/server";
 import { logger } from "@/logger";
 import { serializeError } from "../../../../shared/errors";
 import { errorResponse } from "../../../../shared/responses";
-import { botCargoQuantityRefusal } from "@/app/lib/prisma/botCargoCapacity";
+import { copiesForCount, ItemHoldingCountError } from "@/app/lib/itemHolding";
 import {
   characterIsInGame,
   userHasPlayControl,
@@ -42,6 +42,12 @@ import {
 import { z } from "zod";
 
 const equipSlotSchema = z.enum(["HAND", "FOOT", "BODY", "HEAD", "BRAIN"]);
+const copyCountSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(MAX_ITEM_HOLDING_COUNT)
+  .default(1);
 const patchBodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("equip"),
@@ -49,11 +55,12 @@ const patchBodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("unequip"), slot: equipSlotSchema }),
   z.object({ action: z.literal("unequipAll") }),
-  z.object({ action: z.literal("take") }),
+  z.object({ action: z.literal("take"), count: copyCountSchema }),
   z.object({
     action: z.literal("leave"),
     placeName: z.string(),
     gameId: z.string().min(1).nullish(),
+    count: copyCountSchema,
   }),
   z.object({
     action: z.literal("setCurrentUses"),
@@ -65,14 +72,14 @@ const patchBodySchema = z.discriminatedUnion("action", [
     status: itemStatusSchema,
   }),
   z.object({
-    action: z.literal("setQuantity"),
-    quantity: z.number().int().min(0).max(MAX_STACK_QUANTITY),
-  }),
-  z.object({
     action: z.literal("setCustomName"),
     customName: z.string().nullable(),
   }),
 ]);
+const discardBodySchema = z
+  .object({ count: copyCountSchema })
+  .nullish()
+  .transform((body) => body ?? { count: 1 });
 
 type InventoryEntry = {
   id: string;
@@ -94,8 +101,8 @@ async function placeNamesRecordedForGame(gameId: string): Promise<string[]> {
   return rows.map((row) => row.itemLocation);
 }
 
-async function saveHoldingPlace(
-  itemCharacterId: string,
+async function saveHoldingsPlace(
+  itemCharacterIds: string[],
   data: {
     itemLocation: string;
     stashGameId: string | null;
@@ -103,17 +110,45 @@ async function saveHoldingPlace(
     isEquipped?: boolean;
   }
 ) {
+  const linkWhere = { itemCharacterId: { in: itemCharacterIds } };
   await prisma.$transaction(async (tx) => {
-    await tx.vehicleMountedItem.deleteMany({
-      where: { itemCharacterId },
-    });
-    await tx.botInstalledItem.deleteMany({
-      where: { itemCharacterId },
-    });
-    await tx.itemCharacter.update({
-      where: { id: itemCharacterId },
+    await tx.vehicleMountedItem.deleteMany({ where: linkWhere });
+    await tx.botInstalledItem.deleteMany({ where: linkWhere });
+    await tx.itemCharacter.updateMany({
+      where: { id: { in: itemCharacterIds } },
       data,
     });
+  });
+}
+
+type CopyIdsResult =
+  | { ok: true; ids: string[] }
+  | { ok: false; message: string };
+
+function copyIdsForCount(
+  inventory: Parameters<typeof copiesForCount>[0]["holdings"],
+  openedId: string,
+  count: number
+): CopyIdsResult {
+  try {
+    const copies = copiesForCount({ openedId, holdings: inventory, count });
+    return { ok: true, ids: copies.map((copy) => copy.id) };
+  } catch (error) {
+    if (error instanceof ItemHoldingCountError) {
+      return { ok: false, message: error.message };
+    }
+    throw error;
+  }
+}
+
+async function syncCombatInformation(characterId: string) {
+  const character = await getCharacter(characterId);
+  if (!character?.combatInformation) return;
+  const combatUpdate = computeCombatInfoUpdateForCharacter(
+    character as CharacterForCombatSync
+  );
+  await updateCharacter(characterId, {
+    combatInformation: { ...character.combatInformation, ...combatUpdate },
   });
 }
 
@@ -292,8 +327,20 @@ export const PATCH = auth(async (request: AuthNextRequest, { params }) => {
         isEquipped: updatedSlots.length > 0,
       });
     } else if (action === "take") {
-      await saveHoldingPlace(itemCharacterId, carriedHoldingWrite());
+      const copies = copyIdsForCount(
+        inventory,
+        itemCharacterId,
+        parsed.data.count
+      );
+      if (!copies.ok) return errorResponse(copies.message, 409);
+      await saveHoldingsPlace(copies.ids, carriedHoldingWrite());
     } else if (action === "leave") {
+      const copies = copyIdsForCount(
+        inventory,
+        itemCharacterId,
+        parsed.data.count
+      );
+      if (!copies.ok) return errorResponse(copies.message, 409);
       const gameId = parsed.data.gameId ?? null;
       const placeName = parsed.data.placeName;
       if (gameId != null && !(await characterIsInGame(gameId, id))) {
@@ -312,7 +359,7 @@ export const PATCH = auth(async (request: AuthNextRequest, { params }) => {
       if (!resolved.ok) {
         return errorResponse(resolved.message, 400);
       }
-      await saveHoldingPlace(itemCharacterId, {
+      await saveHoldingsPlace(copies.ids, {
         ...holdingPlaceWrite(resolved.placeName, gameId),
         ...(equipSlots.length > 0 ? { equipSlots: [], isEquipped: false } : {}),
       });
@@ -348,45 +395,6 @@ export const PATCH = auth(async (request: AuthNextRequest, { params }) => {
             }
           : {}),
       });
-    } else if (action === "setQuantity") {
-      const { quantity } = parsed.data;
-      if (quantity > 0) {
-        const cargoRefusal = await botCargoQuantityRefusal({
-          characterId: id,
-          itemCharacterId,
-          nextQuantity: quantity,
-          inventory,
-        });
-        if (cargoRefusal) {
-          return errorResponse(cargoRefusal, 409);
-        }
-      }
-      if (quantity === 0) {
-        await deleteItemCharacter(itemCharacterId);
-        const characterAfterDelete = await getCharacter(id);
-        if (characterAfterDelete?.combatInformation) {
-          const combatUpdate = computeCombatInfoUpdateForCharacter(
-            characterAfterDelete as CharacterForCombatSync
-          );
-          await updateCharacter(id, {
-            combatInformation: {
-              ...characterAfterDelete.combatInformation,
-              ...combatUpdate,
-            },
-          });
-        }
-        return new NextResponse(null, { status: 204 });
-      }
-      const equippedCount = equipSlots.length;
-      await updateItemCharacter(itemCharacterId, {
-        quantity,
-        ...(equippedCount > quantity
-          ? {
-              equipSlots: equipSlots.slice(0, quantity),
-              isEquipped: quantity > 0,
-            }
-          : {}),
-      });
     } else if (action === "setCustomName") {
       const trimmed = parsed.data.customName?.trim() ?? "";
       await updateItemCharacter(itemCharacterId, {
@@ -399,18 +407,7 @@ export const PATCH = auth(async (request: AuthNextRequest, { params }) => {
       });
     }
 
-    const character = await getCharacter(id);
-    if (character?.combatInformation) {
-      const combatUpdate = computeCombatInfoUpdateForCharacter(
-        character as CharacterForCombatSync
-      );
-      await updateCharacter(id, {
-        combatInformation: {
-          ...character.combatInformation,
-          ...combatUpdate,
-        },
-      });
-    }
+    await syncCombatInformation(id);
 
     const updated = await getCharacterInventory(id);
     const updatedEntry = updated.find((e) => e.id === itemCharacterId);
@@ -470,8 +467,30 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       return errorResponse("This is not one of your characters.", 403);
     }
 
+    const parsed = discardBodySchema.safeParse(
+      await request.json().catch(() => null)
+    );
+    if (!parsed.success) {
+      return errorResponse(
+        "Invalid request body",
+        400,
+        parsed.error.issues.map((i) => i.message).join(". ")
+      );
+    }
+
+    const inventory = await getCharacterInventory(id);
+    if (!inventory.some((row) => row.id === itemCharacterId)) {
+      return errorResponse("Item not found in character inventory", 404);
+    }
+    const copies = copyIdsForCount(
+      inventory,
+      itemCharacterId,
+      parsed.data.count
+    );
+    if (!copies.ok) return errorResponse(copies.message, 409);
+
     try {
-      await deleteItemCharacter(itemCharacterId);
+      await deleteItemCharacters(copies.ids);
     } catch (error) {
       logger.error({
         method: "DELETE",
@@ -487,18 +506,7 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       );
     }
 
-    const character = await getCharacter(id);
-    if (character?.combatInformation) {
-      const combatUpdate = computeCombatInfoUpdateForCharacter(
-        character as CharacterForCombatSync
-      );
-      await updateCharacter(id, {
-        combatInformation: {
-          ...character.combatInformation,
-          ...combatUpdate,
-        },
-      });
-    }
+    await syncCombatInformation(id);
 
     return new NextResponse(null, { status: 204 });
   } catch (error) {

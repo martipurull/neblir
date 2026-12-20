@@ -1011,39 +1011,6 @@ describe("bot placements", () => {
     );
   });
 
-  it("refuses a bigger cargo stack past a set max and allows it when the max is unset", async () => {
-    addCatalogueItem("crate", 2, false);
-    addStack({
-      id: "ic-crate",
-      itemId: "crate",
-      quantity: 2,
-      itemLocation: "bot-cargo:hold-1",
-    });
-    state.bots.get("bot-1")!.maxCargoWeightKg = 5;
-    const { PATCH } =
-      await import("@/app/api/characters/[id]/inventory/[itemCharacterId]/route");
-
-    const refused = await invokeRoute(
-      PATCH,
-      makeAuthedRequest({ action: "setQuantity", quantity: 3 }, "user-1"),
-      makeParams({ id: "char-1", itemCharacterId: "ic-crate" })
-    );
-    expect(refused.status).toBe(409);
-    expect((await refused.json()).message).toBe(
-      "Stowing this item would exceed cargo capacity (5 kg)"
-    );
-    expect(state.items[0]?.quantity).toBe(2);
-
-    state.bots.get("bot-1")!.maxCargoWeightKg = null;
-    const allowed = await invokeRoute(
-      PATCH,
-      makeAuthedRequest({ action: "setQuantity", quantity: 3 }, "user-1"),
-      makeParams({ id: "char-1", itemCharacterId: "ic-crate" })
-    );
-    expect(allowed.status).toBe(200);
-    expect(state.items[0]?.quantity).toBe(3);
-  });
-
   it("moves an empty holding and refuses the transfer when the request is not allowed", async () => {
     const { POST: move } =
       await import("@/app/api/characters/[id]/bots/[botCharacterId]/transfer/route");

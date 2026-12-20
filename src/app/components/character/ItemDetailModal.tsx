@@ -14,7 +14,9 @@ import { ModalShell } from "@/app/components/shared/ModalShell";
 import { StoredRichTextHtml } from "@/app/components/shared/StoredRichTextHtml";
 import type { SelectDropdownOption } from "@/app/components/shared/SelectDropdown";
 import { Button } from "@/app/components/shared/Button";
+import { DangerConfirmModal } from "@/app/components/shared/DangerConfirmModal";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
+import { copyCountForStack } from "@/app/lib/itemHolding";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
 import { useEffect, useMemo, useState } from "react";
@@ -22,7 +24,8 @@ import { ItemDamageRollModal } from "./itemDetailModal/ItemDamageRollModal";
 import { ItemDetailExtraWeaponGrid } from "./itemDetailModal/ItemDetailExtraWeaponGrid";
 import { ItemDetailEquipSection } from "./itemDetailModal/ItemDetailEquipSection";
 import { ItemDetailHoldingEditor } from "./itemDetailModal/ItemDetailHoldingEditor";
-import { ItemDetailGiveRemoveSection } from "./itemDetailModal/ItemDetailGiveRemoveSection";
+import { ItemDetailDiscardSection } from "./itemDetailModal/ItemDetailDiscardSection";
+import { ItemDetailGiveSection } from "./itemDetailModal/ItemDetailGiveSection";
 import { ItemDetailLocationSection } from "./itemDetailModal/ItemDetailLocationSection";
 import { ItemDetailSummaryGrid } from "./itemDetailModal/ItemDetailSummaryGrid";
 import { ItemDetailUsesSection } from "./itemDetailModal/ItemDetailUsesSection";
@@ -50,9 +53,11 @@ export function ItemDetailModal({
   onEditUniqueItem,
   vehicleNamesById,
   stashNames = [],
+  stackSize = 1,
 }: ItemDetailModalProps) {
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [isDiscarding, setIsDiscarding] = useState(false);
+  const [discardError, setDiscardError] = useState<string | null>(null);
+  const [discardCountDraft, setDiscardCountDraft] = useState("1");
   const [giveOpen, setGiveOpen] = useState(false);
   const [giveQuantity, setGiveQuantity] = useState(1);
   const [recipientId, setRecipientId] = useState("");
@@ -63,7 +68,7 @@ export function ItemDetailModal({
   const [recipientsError, setRecipientsError] = useState<string | null>(null);
   const [giveSubmitting, setGiveSubmitting] = useState(false);
   const [giveError, setGiveError] = useState<string | null>(null);
-  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [isSettingLocation, setIsSettingLocation] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [damageRollOpen, setDamageRollOpen] = useState(false);
@@ -80,7 +85,7 @@ export function ItemDetailModal({
   useEffect(() => {
     if (!isOpen) {
       setGiveOpen(false);
-      setRemoveConfirmOpen(false);
+      setDiscardConfirmOpen(false);
       setRecipientId("");
       setRecipientOptions([]);
       setRecipientsError(null);
@@ -140,10 +145,17 @@ export function ItemDetailModal({
     []
   );
 
+  const discardCount = copyCountForStack(discardCountDraft, stackSize);
+
   const submitPlaceChange = async (
     body:
-      | { action: "leave"; placeName: string; gameId: string | null }
-      | { action: "take" },
+      | {
+          action: "leave";
+          placeName: string;
+          gameId: string | null;
+          count: number;
+        }
+      | { action: "take"; count: number },
     failureMessage: string
   ) => {
     setLocationError(null);
@@ -158,26 +170,30 @@ export function ItemDetailModal({
     }
   };
 
-  const handleLeave = (stashName: string) =>
+  const handleLeave = (stashName: string, count: number) =>
     submitPlaceChange(
-      { action: "leave", placeName: stashName, gameId: gameId ?? null },
+      { action: "leave", placeName: stashName, gameId: gameId ?? null, count },
       "Could not leave this item."
     );
 
-  const handleTakeWithYou = () =>
-    submitPlaceChange({ action: "take" }, "Could not take this item with you.");
+  const handleTakeWithYou = (count: number) =>
+    submitPlaceChange(
+      { action: "take", count },
+      "Could not take this item with you."
+    );
 
-  const handleRemove = async () => {
-    setRemoveError(null);
-    setIsRemoving(true);
+  const handleDiscard = async () => {
+    setDiscardError(null);
+    setIsDiscarding(true);
     try {
-      await deleteCharacterInventoryEntry(characterId, entry.id);
+      await deleteCharacterInventoryEntry(characterId, entry.id, discardCount);
       await mutate();
+      setDiscardConfirmOpen(false);
       onClose();
     } catch (e) {
-      setRemoveError(getUserSafeErrorMessage(e, "Failed to remove item"));
+      setDiscardError(getUserSafeErrorMessage(e, "Failed to discard item"));
     } finally {
-      setIsRemoving(false);
+      setIsDiscarding(false);
     }
   };
 
@@ -308,9 +324,7 @@ export function ItemDetailModal({
             characterId={characterId}
             itemCharacterId={entry.id}
             nickname={entry.customName ?? ""}
-            quantity={entry.quantity}
             mutate={mutate}
-            onHoldingRemoved={onClose}
           />
 
           <ItemDetailSummaryGrid
@@ -335,11 +349,12 @@ export function ItemDetailModal({
           <ItemDetailLocationSection
             key={`leave-${entry.id}`}
             carried={carried}
+            stackSize={stackSize}
             stashNames={stashNames}
-            onLeave={(stashName) => {
-              void handleLeave(stashName);
+            onLeave={(stashName, count) => {
+              void handleLeave(stashName, count);
             }}
-            onTakeWithYou={() => void handleTakeWithYou()}
+            onTakeWithYou={(count) => void handleTakeWithYou(count)}
             isSettingLocation={isSettingLocation}
             locationError={locationError}
           />
@@ -383,47 +398,61 @@ export function ItemDetailModal({
             </Button>
           ) : null}
 
-          <ItemDetailGiveRemoveSection
-            showGiveFlow={Boolean(resolveGiveRecipients)}
-            entry={entry}
-            itemName={name}
-            giveOpen={giveOpen}
-            giveQuantity={giveQuantity}
-            onGiveQuantityChange={setGiveQuantity}
-            recipientId={recipientId}
-            onRecipientIdChange={setRecipientId}
-            recipientOptions={recipientOptions}
-            recipientsLoading={recipientsLoading}
-            recipientsError={recipientsError}
-            giveError={giveError}
-            giveSubmitting={giveSubmitting}
-            onGiveConfirm={() => void handleGiveConfirm()}
-            removeConfirmOpen={removeConfirmOpen}
-            isRemoving={isRemoving}
-            removeError={removeError}
-            onGiveOpen={() => {
-              setGiveOpen(true);
-              setRemoveConfirmOpen(false);
-              setRemoveError(null);
-            }}
-            onGiveCancel={() => {
-              setGiveOpen(false);
-              setGiveError(null);
-            }}
-            onRemoveConfirmOpen={() => {
-              setRemoveConfirmOpen(true);
-              setGiveOpen(false);
-              setGiveError(null);
-              setRemoveError(null);
-            }}
-            onRemoveConfirmCancel={() => {
-              setRemoveConfirmOpen(false);
-              setRemoveError(null);
-            }}
-            onRemoveConfirm={() => void handleRemove()}
-          />
+          <div className="mt-6 pt-4 border-t border-white/20 space-y-3">
+            {resolveGiveRecipients ? (
+              <ItemDetailGiveSection
+                entry={entry}
+                giveOpen={giveOpen}
+                giveQuantity={giveQuantity}
+                onGiveQuantityChange={setGiveQuantity}
+                recipientId={recipientId}
+                onRecipientIdChange={setRecipientId}
+                recipientOptions={recipientOptions}
+                recipientsLoading={recipientsLoading}
+                recipientsError={recipientsError}
+                giveError={giveError}
+                giveSubmitting={giveSubmitting}
+                onGiveConfirm={() => void handleGiveConfirm()}
+                onGiveOpen={() => setGiveOpen(true)}
+                onGiveCancel={() => {
+                  setGiveOpen(false);
+                  setGiveError(null);
+                }}
+              />
+            ) : null}
+            <ItemDetailDiscardSection
+              stackSize={stackSize}
+              countDraft={discardCountDraft}
+              onCountDraftChange={setDiscardCountDraft}
+              isDiscarding={isDiscarding}
+              onDiscard={() => {
+                setDiscardError(null);
+                setDiscardConfirmOpen(true);
+              }}
+            />
+          </div>
         </div>
       </ModalShell>
+
+      <DangerConfirmModal
+        isOpen={discardConfirmOpen}
+        variant="modalBackground"
+        title={
+          discardCount > 1
+            ? `Discard ${discardCount} copies of ${name}?`
+            : `Discard ${name}?`
+        }
+        description="This cannot be undone."
+        confirmLabel="Discard"
+        confirmSubmittingLabel="Discarding…"
+        isSubmitting={isDiscarding}
+        errorMessage={discardError}
+        onCancel={() => {
+          if (isDiscarding) return;
+          setDiscardConfirmOpen(false);
+        }}
+        onConfirm={() => void handleDiscard()}
+      />
 
       {weaponDamage && (
         <ItemDamageRollModal

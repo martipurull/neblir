@@ -27,7 +27,10 @@ import { patchCharacterInventoryEntryAndMutate } from "@/lib/api/characterInvent
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
 import type { KeyedMutator } from "swr";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { projectInventoryStackRows } from "@/app/lib/itemHolding";
+import {
+  projectInventoryStackRows,
+  stackSizeForCopy,
+} from "@/app/lib/itemHolding";
 import { useInventoryStackOpenState } from "@/hooks/use-inventory-stack-open-state";
 import { useStashDrawerOpenState } from "@/hooks/use-stash-drawer-open-state";
 import { useStashPlaceNames } from "@/hooks/use-stash-place-names";
@@ -409,6 +412,7 @@ function InventorySectionContent({
           gameId={activeGameId}
           mutate={mutate}
           stashNames={stashNames}
+          stackSize={stackSizeForCopy(detailEntry.id, inventory)}
           resolveGiveRecipients={resolveGiveRecipients}
           equipControl={{
             carriedInventory,

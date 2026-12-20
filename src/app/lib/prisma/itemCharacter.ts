@@ -406,11 +406,12 @@ export async function updateItemCharacter(
   return prisma.itemCharacter.update({ where: { id }, data });
 }
 
-export async function deleteItemCharacter(id: string) {
+export async function deleteItemCharacters(ids: readonly string[]) {
+  const where = { itemCharacterId: { in: [...ids] } };
   return prisma.$transaction(async (tx) => {
     // Mount links have no FK cascade from ItemCharacter; clear before delete.
-    await tx.vehicleMountedItem.deleteMany({ where: { itemCharacterId: id } });
-    await tx.botInstalledItem.deleteMany({ where: { itemCharacterId: id } });
-    return tx.itemCharacter.delete({ where: { id } });
+    await tx.vehicleMountedItem.deleteMany({ where });
+    await tx.botInstalledItem.deleteMany({ where });
+    return tx.itemCharacter.deleteMany({ where: { id: { in: [...ids] } } });
   });
 }
