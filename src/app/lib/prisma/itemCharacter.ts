@@ -1,10 +1,10 @@
-import type {
-  CustomItem,
-  Item,
-  ItemCharacter,
-  ItemSourceType,
+import {
   Prisma,
-  UniqueItem,
+  type CustomItem,
+  type Item,
+  type ItemCharacter,
+  type ItemSourceType,
+  type UniqueItem,
 } from "@prisma/client";
 import type { UniqueItemCreate } from "@/app/lib/types/item";
 import {
@@ -33,18 +33,57 @@ export class AddItemCopiesError extends Error {
   }
 }
 
-async function refuseUniqueItemCopies(itemId: string, count: number) {
-  if (count > 1) {
-    throw new AddItemCopiesError("A unique item can only be added once.", 400);
-  }
-  const held = await prisma.itemCharacter.findFirst({
-    where: { sourceType: "UNIQUE_ITEM", itemId },
-  });
-  if (held) {
-    throw new AddItemCopiesError(
-      "That unique item is already in an inventory.",
-      409
-    );
+const UNIQUE_ITEM_CLAIM_ATTEMPTS = 3;
+
+/** Jittered, so requests that conflicted do not retry in lockstep. */
+function waitBeforeClaimRetry(attempt: number): Promise<void> {
+  const ms = attempt * 50 + Math.random() * 50;
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isWriteConflict(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2034"
+  );
+}
+
+/**
+ * Creates the one holding of a unique item unless it already has one. The
+ * check and the write share a transaction; a request that loses a race is
+ * retried and then sees the winner's holding.
+ */
+async function claimUniqueItemCopy(copy: Prisma.ItemCharacterCreateManyInput) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        // MongoDB lets two transactions insert different rows; writing the
+        // shared unique item row makes concurrent claims conflict instead.
+        await tx.uniqueItem.update({
+          where: { id: copy.itemId },
+          data: { holdingClaimedAt: new Date() },
+        });
+        const held = await tx.itemCharacter.findFirst({
+          where: { sourceType: "UNIQUE_ITEM", itemId: copy.itemId },
+        });
+        if (held) {
+          throw new AddItemCopiesError(
+            "That unique item is already in an inventory.",
+            409
+          );
+        }
+        return tx.itemCharacter.createMany({ data: [copy] });
+      });
+    } catch (error) {
+      if (!isWriteConflict(error)) throw error;
+      if (attempt >= UNIQUE_ITEM_CLAIM_ATTEMPTS) {
+        throw new AddItemCopiesError(
+          "Someone else is adding that unique item right now. Try again.",
+          409
+        );
+      }
+      await waitBeforeClaimRetry(attempt);
+    }
   }
 }
 
@@ -69,8 +108,8 @@ export async function addItemCopies(
       400
     );
   }
-  if (sourceType === "UNIQUE_ITEM") {
-    await refuseUniqueItemCopies(itemId, count);
+  if (sourceType === "UNIQUE_ITEM" && count > 1) {
+    throw new AddItemCopiesError("A unique item can only be added once.", 400);
   }
   const maxUses =
     options?.initialCurrentUsesMax !== undefined
@@ -89,6 +128,7 @@ export async function addItemCopies(
     status: "FUNCTIONAL",
     ...carriedHoldingWrite(),
   } satisfies Prisma.ItemCharacterCreateManyInput;
+  if (sourceType === "UNIQUE_ITEM") return claimUniqueItemCopy(copy);
   return prisma.itemCharacter.createMany({
     data: Array.from({ length: count }, () => copy),
   });

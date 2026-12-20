@@ -60,7 +60,9 @@ describe("POST /api/characters/[id]/unique-items", () => {
     store.reset();
     store.state.items.set("item-1", { id: "item-1", maxUses: null });
     getCharacterMock.mockResolvedValue({ id: "char-1" });
-    createUniqueItemMock.mockResolvedValue({ id: "unique-1" });
+    createUniqueItemMock.mockImplementation(async () =>
+      store.seedUniqueItem({ id: "unique-1" })
+    );
   });
 
   it("returns 401 when unauthenticated", async () => {

@@ -1306,6 +1306,10 @@ model UniqueItem {
   modifiesSkillOverride     ItemGeneralSkill?
   skillModOverride          Int?
   isSpeedAlteredOverride    Boolean?
+  /**
+   * Written when a holding is created for this item, so two requests adding it at once conflict and only one holding is made.
+   */
+  holdingClaimedAt          DateTime?
 
   @@index([ownerUserId])
   @@index([gameId])

@@ -27,6 +27,7 @@ type StoredUniqueItem = {
   sourceType: "GLOBAL_ITEM" | "CUSTOM_ITEM" | "STANDALONE";
   itemId: string | null;
   maxUsesOverride: number | null;
+  holdingClaimedAt?: Date | null;
 };
 
 type HoldingCreate = Partial<Omit<StoredItemHolding, "id">> &
@@ -94,6 +95,28 @@ export function createItemHoldingStore() {
     uniqueItem: {
       findUnique: async (args: { where: { id: string } }) =>
         state.uniqueItems.get(args.where.id) ?? null,
+      update: async (args: {
+        where: { id: string };
+        data: Partial<StoredUniqueItem>;
+      }) => {
+        const row = state.uniqueItems.get(args.where.id);
+        if (!row) throw new Error(`Missing unique item ${args.where.id}`);
+        const next = { ...row, ...args.data };
+        state.uniqueItems.set(row.id, next);
+        return next;
+      },
+    },
+    /** Runs `fn` against this store and rolls its writes back when it throws. */
+    $transaction: async <T>(fn: (tx: typeof prisma) => Promise<T>) => {
+      const holdings = state.holdings.map((row) => ({ ...row }));
+      const uniqueItems = new Map(state.uniqueItems);
+      try {
+        return await fn(prisma);
+      } catch (error) {
+        state.holdings = holdings;
+        state.uniqueItems = uniqueItems;
+        throw error;
+      }
     },
   };
 
