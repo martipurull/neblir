@@ -8,10 +8,6 @@ import type {
 } from "@prisma/client";
 import type { UniqueItemCreate } from "@/app/lib/types/item";
 import { ITEM_LOCATION_CARRIED } from "@/app/lib/constants/inventory";
-import {
-  PRISMA_TO_ATTRIBUTE_PATH_API,
-  PRISMA_TO_GENERAL_SKILL_API,
-} from "@/app/lib/itemModifierEnums";
 import { readBotActionList } from "@/app/lib/botActions";
 import type { BotAction } from "@/app/lib/types/botAction";
 import {
@@ -19,7 +15,10 @@ import {
   mapPrismaItemToApi,
 } from "@/app/lib/itemModifierPrisma";
 import { prisma } from "./client";
-import { buildStandaloneResolvedItem } from "./uniqueItem";
+import {
+  applyUniqueItemOverrides,
+  buildStandaloneResolvedItem,
+} from "./uniqueItem";
 
 export async function addOrIncrementItemCharacter(
   characterId: string,
@@ -123,123 +122,6 @@ function holdingItemKey(sourceType: ItemSourceType, itemId: string) {
 
 function distinctIds(ids: string[]) {
   return [...new Set(ids)];
-}
-
-function applyUniqueItemOverrides(
-  uniqueItem: UniqueItem,
-  templateApi:
-    | ReturnType<typeof mapPrismaItemToApi>
-    | ReturnType<typeof mapPrismaCustomItemToApi>
-) {
-  return {
-    ...templateApi,
-    ...(uniqueItem.nameOverride != null && {
-      name: uniqueItem.nameOverride,
-    }),
-    ...(uniqueItem.descriptionOverride != null && {
-      description: uniqueItem.descriptionOverride,
-    }),
-    ...(uniqueItem.attackRollOverride?.length && {
-      attackRoll: uniqueItem.attackRollOverride,
-    }),
-    ...(uniqueItem.attackMeleeBonusOverride != null && {
-      attackMeleeBonus: uniqueItem.attackMeleeBonusOverride,
-    }),
-    ...(uniqueItem.attackRangeBonusOverride != null && {
-      attackRangeBonus: uniqueItem.attackRangeBonusOverride,
-    }),
-    ...(uniqueItem.attackThrowBonusOverride != null && {
-      attackThrowBonus: uniqueItem.attackThrowBonusOverride,
-    }),
-    ...(uniqueItem.defenceMeleeBonusOverride != null && {
-      defenceMeleeBonus: uniqueItem.defenceMeleeBonusOverride,
-    }),
-    ...(uniqueItem.defenceRangeBonusOverride != null && {
-      defenceRangeBonus: uniqueItem.defenceRangeBonusOverride,
-    }),
-    ...(uniqueItem.gridAttackBonusOverride != null && {
-      gridAttackBonus: uniqueItem.gridAttackBonusOverride,
-    }),
-    ...(uniqueItem.gridDefenceBonusOverride != null && {
-      gridDefenceBonus: uniqueItem.gridDefenceBonusOverride,
-    }),
-    ...(uniqueItem.effectiveRangeOverride != null && {
-      effectiveRange: uniqueItem.effectiveRangeOverride,
-    }),
-    ...(uniqueItem.maxRangeOverride != null && {
-      maxRange: uniqueItem.maxRangeOverride,
-    }),
-    ...(uniqueItem.confCostOverride != null && {
-      confCost: uniqueItem.confCostOverride,
-    }),
-    ...(uniqueItem.costInfoOverride != null && {
-      costInfo: uniqueItem.costInfoOverride,
-    }),
-    ...(uniqueItem.damageOverride != null && {
-      damage: uniqueItem.damageOverride,
-    }),
-    ...(uniqueItem.imageKeyOverride != null && {
-      imageKey: uniqueItem.imageKeyOverride,
-    }),
-    ...(uniqueItem.notesOverride != null && {
-      notes: uniqueItem.notesOverride,
-    }),
-    ...(uniqueItem.usageOverride != null && {
-      usage: uniqueItem.usageOverride,
-    }),
-    ...(uniqueItem.weightOverride != null && {
-      weight: uniqueItem.weightOverride,
-    }),
-    ...(uniqueItem.equippableOverride != null && {
-      equippable: uniqueItem.equippableOverride,
-    }),
-    ...(uniqueItem.vehicleMountableOverride != null && {
-      vehicleMountable: uniqueItem.vehicleMountableOverride,
-    }),
-    ...(uniqueItem.botInstallableOverride != null && {
-      botInstallable: uniqueItem.botInstallableOverride,
-    }),
-    ...("botActionsOverride" in uniqueItem &&
-    uniqueItem.botActionsOverride != null
-      ? {
-          botActions: readBotActionList(uniqueItem.botActionsOverride),
-        }
-      : {}),
-    ...("equipSlotTypesOverride" in uniqueItem &&
-      uniqueItem.equipSlotTypesOverride != null && {
-        equipSlotTypes: Array.isArray(uniqueItem.equipSlotTypesOverride)
-          ? (uniqueItem.equipSlotTypesOverride as string[])
-          : [],
-      }),
-    ...("equipSlotCostOverride" in uniqueItem &&
-      uniqueItem.equipSlotCostOverride != null && {
-        equipSlotCost: uniqueItem.equipSlotCostOverride as number,
-      }),
-    ...(uniqueItem.maxUsesOverride != null && {
-      maxUses: uniqueItem.maxUsesOverride,
-    }),
-    ...(uniqueItem.modifiesAttributeOverride != null && {
-      modifiesAttribute:
-        PRISMA_TO_ATTRIBUTE_PATH_API[uniqueItem.modifiesAttributeOverride],
-    }),
-    ...(uniqueItem.attributeModOverride != null && {
-      attributeMod: uniqueItem.attributeModOverride,
-    }),
-    ...(uniqueItem.modifiesSkillOverride != null && {
-      modifiesSkill:
-        PRISMA_TO_GENERAL_SKILL_API[uniqueItem.modifiesSkillOverride],
-    }),
-    ...(uniqueItem.skillModOverride != null && {
-      skillMod: uniqueItem.skillModOverride,
-    }),
-    ...(uniqueItem.isSpeedAlteredOverride != null && {
-      isSpeedAltered: uniqueItem.isSpeedAlteredOverride,
-    }),
-    specialTag: uniqueItem.specialTag,
-    _resolvedFrom: "UNIQUE_ITEM" as const,
-    _uniqueItemId: uniqueItem.id,
-    ...(uniqueItem.gameId != null && { gameId: uniqueItem.gameId }),
-  };
 }
 
 function resolveUniqueHoldingItem(

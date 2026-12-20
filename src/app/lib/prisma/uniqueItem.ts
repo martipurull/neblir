@@ -231,9 +231,11 @@ export async function getUniqueItemsByGameId(
   return withName;
 }
 
-function applyUniqueItemOverrides(
-  uniqueItem: NonNullable<Awaited<ReturnType<typeof getUniqueItem>>>,
-  templateItem: Record<string, unknown>
+export function applyUniqueItemOverrides(
+  uniqueItem: UniqueItem,
+  templateItem:
+    | ReturnType<typeof mapPrismaItemToApi>
+    | ReturnType<typeof mapPrismaCustomItemToApi>
 ) {
   return {
     ...templateItem,
@@ -389,10 +391,7 @@ export async function getResolvedUniqueItem(id: string) {
   return {
     ...base,
     templateItem,
-    resolvedItem: applyUniqueItemOverrides(
-      uniqueItem,
-      templateItem as Record<string, unknown>
-    ),
+    resolvedItem: applyUniqueItemOverrides(uniqueItem, templateItem),
   };
 }
 

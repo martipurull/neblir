@@ -192,6 +192,25 @@ describe("hydrateItemCharacters", () => {
     expect(lookupCount(officialLookups, UNIQUE_TEMPLATE_ID)).toBe(1);
   });
 
+  it("resolves a unique holding from its overrides when the template is missing", async () => {
+    uniqueItemFindMany.mockResolvedValue([uniqueRifle()]);
+    itemFindMany.mockResolvedValue([]);
+
+    const { hydrateItemCharacters } =
+      await import("@/app/lib/prisma/itemCharacter");
+
+    const hydrated = await hydrateItemCharacters([
+      holding({ id: "h-u", sourceType: "UNIQUE_ITEM", itemId: UNIQUE_ID }),
+    ]);
+
+    expect(hydrated[0]?.item).toMatchObject({
+      id: UNIQUE_ID,
+      name: "Lucky rifle",
+      _resolvedFrom: "UNIQUE_ITEM",
+      _uniqueItemId: UNIQUE_ID,
+    });
+  });
+
   it("keeps unresolved holdings with a null item", async () => {
     itemFindUnique.mockResolvedValue(null);
     itemFindMany.mockResolvedValue([]);
