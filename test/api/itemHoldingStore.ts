@@ -51,6 +51,7 @@ export function createItemHoldingStore() {
     uniqueItems: new Map<string, StoredUniqueItem>(),
   };
   let nextId = 1;
+  let nextUniqueId = 1;
 
   function toHolding(data: HoldingCreate): StoredItemHolding {
     return {
@@ -95,6 +96,20 @@ export function createItemHoldingStore() {
     uniqueItem: {
       findUnique: async (args: { where: { id: string } }) =>
         state.uniqueItems.get(args.where.id) ?? null,
+      create: async (args: {
+        data: Partial<StoredUniqueItem> &
+          Pick<StoredUniqueItem, "ownerUserId" | "sourceType">;
+      }) => {
+        const row: StoredUniqueItem = {
+          id: `unique-${nextUniqueId++}`,
+          gameId: null,
+          itemId: null,
+          maxUsesOverride: null,
+          ...args.data,
+        };
+        state.uniqueItems.set(row.id, row);
+        return row;
+      },
       update: async (args: {
         where: { id: string };
         data: Partial<StoredUniqueItem>;
@@ -129,6 +144,7 @@ export function createItemHoldingStore() {
       state.customItems.clear();
       state.uniqueItems.clear();
       nextId = 1;
+      nextUniqueId = 1;
     },
     seedUniqueItem(
       data: Partial<StoredUniqueItem> & Pick<StoredUniqueItem, "id">

@@ -115,7 +115,21 @@ export async function addItemCopies(
     options?.initialCurrentUsesMax !== undefined
       ? options.initialCurrentUsesMax
       : await getMaxUsesForItem(sourceType, itemId);
-  const copy = {
+  const copy = freshItemCopy(characterId, sourceType, itemId, maxUses);
+  if (sourceType === "UNIQUE_ITEM") return claimUniqueItemCopy(copy);
+  return prisma.itemCharacter.createMany({
+    data: Array.from({ length: count }, () => copy),
+  });
+}
+
+/** A new copy: carried, Functional, full charges, no nickname, unequipped. */
+function freshItemCopy(
+  characterId: string,
+  sourceType: ItemSourceType,
+  itemId: string,
+  maxUses: number | null
+) {
+  return {
     characterId,
     sourceType,
     itemId,
@@ -128,9 +142,25 @@ export async function addItemCopies(
     status: "FUNCTIONAL",
     ...carriedHoldingWrite(),
   } satisfies Prisma.ItemCharacterCreateManyInput;
-  if (sourceType === "UNIQUE_ITEM") return claimUniqueItemCopy(copy);
-  return prisma.itemCharacter.createMany({
-    data: Array.from({ length: count }, () => copy),
+}
+
+/**
+ * Creates a unique item and its one holding on the character together:
+ * both are written, or neither is.
+ */
+export async function createUniqueItemHeldBy(
+  characterId: string,
+  data: Prisma.UniqueItemUncheckedCreateInput,
+  maxUses: number | null
+) {
+  return prisma.$transaction(async (tx) => {
+    const uniqueItem = await tx.uniqueItem.create({
+      data: { ...data, holdingClaimedAt: new Date() },
+    });
+    await tx.itemCharacter.create({
+      data: freshItemCopy(characterId, "UNIQUE_ITEM", uniqueItem.id, maxUses),
+    });
+    return uniqueItem;
   });
 }
 

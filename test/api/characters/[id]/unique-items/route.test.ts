@@ -15,7 +15,6 @@ const getCustomItemMock = vi.fn();
 const getGameMock = vi.fn();
 const userIsInGameMock = vi.fn();
 const getItemMock = vi.fn();
-const createUniqueItemMock = vi.fn();
 
 vi.mock("@/app/lib/prisma/client", () => ({ prisma: store.prisma }));
 
@@ -42,7 +41,6 @@ vi.mock("@/app/lib/prisma/item", () => ({
 
 vi.mock("@/app/lib/prisma/uniqueItem", async (importOriginal) => ({
   ...(await importOriginal<typeof UniqueItemPrisma>()),
-  createUniqueItem: createUniqueItemMock,
   prismaDataFromUniqueItemCreate: (
     ownerUserId: string,
     gameId: string | undefined,
@@ -56,13 +54,11 @@ vi.mock("@/app/lib/prisma/uniqueItem", async (importOriginal) => ({
 
 describe("POST /api/characters/[id]/unique-items", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     store.reset();
     store.state.items.set("item-1", { id: "item-1", maxUses: null });
     getCharacterMock.mockResolvedValue({ id: "char-1" });
-    createUniqueItemMock.mockImplementation(async () =>
-      store.seedUniqueItem({ id: "unique-1" })
-    );
   });
 
   it("returns 401 when unauthenticated", async () => {
@@ -93,7 +89,7 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(403);
-    expect(createUniqueItemMock).not.toHaveBeenCalled();
+    expect(store.state.uniqueItems.size).toBe(0);
   });
 
   it("returns 404 when character does not exist", async () => {
@@ -114,7 +110,7 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(404);
-    expect(createUniqueItemMock).not.toHaveBeenCalled();
+    expect(store.state.uniqueItems.size).toBe(0);
   });
 
   it("returns 400 when STANDALONE payload is invalid (missing name)", async () => {
@@ -130,7 +126,7 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(400);
-    expect(createUniqueItemMock).not.toHaveBeenCalled();
+    expect(store.state.uniqueItems.size).toBe(0);
   });
 
   it("returns 400 when STANDALONE weight is negative", async () => {
@@ -150,7 +146,7 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(400);
-    expect(createUniqueItemMock).not.toHaveBeenCalled();
+    expect(store.state.uniqueItems.size).toBe(0);
   });
 
   it("returns 201 for STANDALONE with name and weight and adds to inventory", async () => {
@@ -169,14 +165,14 @@ describe("POST /api/characters/[id]/unique-items", () => {
     );
     expect(response.status).toBe(201);
     await expect(response.json()).resolves.toEqual({ id: "unique-1" });
-    expect(createUniqueItemMock).toHaveBeenCalledWith(
+    expect([...store.state.uniqueItems.values()]).toEqual([
       expect.objectContaining({
         ownerUserId: "user-1",
         sourceType: "STANDALONE",
         nameOverride: "Mysterious bracelet",
         weightOverride: 0.05,
-      })
-    );
+      }),
+    ]);
     expect(store.state.holdings).toEqual([
       expect.objectContaining({
         characterId: "char-1",
@@ -212,7 +208,7 @@ describe("POST /api/characters/[id]/unique-items", () => {
     );
     expect(response.status).toBe(403);
     expect(userIsInGameMock).toHaveBeenCalledWith("g-1", "user-1");
-    expect(createUniqueItemMock).not.toHaveBeenCalled();
+    expect(store.state.uniqueItems.size).toBe(0);
   });
 
   it("returns 201 when STANDALONE includes gameId and user is in game", async () => {
@@ -234,12 +230,12 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(201);
-    expect(createUniqueItemMock).toHaveBeenCalledWith(
+    expect([...store.state.uniqueItems.values()]).toEqual([
       expect.objectContaining({
         gameId: "g-1",
         sourceType: "STANDALONE",
-      })
-    );
+      }),
+    ]);
   });
 
   it("returns 404 when GLOBAL_ITEM template is missing", async () => {
@@ -256,7 +252,7 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(404);
-    expect(createUniqueItemMock).not.toHaveBeenCalled();
+    expect(store.state.uniqueItems.size).toBe(0);
   });
 
   it("returns 201 for GLOBAL_ITEM when template exists", async () => {
@@ -273,12 +269,12 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(201);
-    expect(createUniqueItemMock).toHaveBeenCalledWith(
+    expect([...store.state.uniqueItems.values()]).toEqual([
       expect.objectContaining({
         sourceType: "GLOBAL_ITEM",
         itemId: "item-1",
-      })
-    );
+      }),
+    ]);
     expect(store.state.holdings).toEqual([
       expect.objectContaining({
         characterId: "char-1",
@@ -331,9 +327,11 @@ describe("POST /api/characters/[id]/unique-items", () => {
     ]);
   });
 
-  it("returns 500 and creates no holding when creating the unique item fails", async () => {
+  it("returns 500 and writes nothing when creating the unique item fails", async () => {
     characterBelongsToUserMock.mockResolvedValue(true);
-    createUniqueItemMock.mockRejectedValue(new Error("write failed"));
+    vi.spyOn(store.prisma.uniqueItem, "create").mockRejectedValueOnce(
+      new Error("write failed")
+    );
     const { POST } =
       await import("@/app/api/characters/[id]/unique-items/route");
     const response = await invokeRoute(
@@ -349,6 +347,31 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(500);
+    expect(store.state.uniqueItems.size).toBe(0);
+    expect(store.state.holdings).toEqual([]);
+  });
+
+  it("returns 500 and leaves no unique item behind when creating its holding fails", async () => {
+    characterBelongsToUserMock.mockResolvedValue(true);
+    vi.spyOn(store.prisma.itemCharacter, "create").mockRejectedValueOnce(
+      new Error("write failed")
+    );
+    const { POST } =
+      await import("@/app/api/characters/[id]/unique-items/route");
+    const response = await invokeRoute(
+      POST,
+      makeAuthedRequest(
+        {
+          sourceType: "STANDALONE",
+          nameOverride: "Bracelet",
+          weightOverride: 0.1,
+        },
+        "user-1"
+      ),
+      makeParams({ id: "char-1" })
+    );
+    expect(response.status).toBe(500);
+    expect(store.state.uniqueItems.size).toBe(0);
     expect(store.state.holdings).toEqual([]);
   });
 
@@ -365,7 +388,7 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(403);
-    expect(createUniqueItemMock).not.toHaveBeenCalled();
+    expect(store.state.uniqueItems.size).toBe(0);
   });
 
   it("returns 201 for CUSTOM_ITEM when user is in template game", async () => {
@@ -381,11 +404,11 @@ describe("POST /api/characters/[id]/unique-items", () => {
       makeParams({ id: "char-1" })
     );
     expect(response.status).toBe(201);
-    expect(createUniqueItemMock).toHaveBeenCalledWith(
+    expect([...store.state.uniqueItems.values()]).toEqual([
       expect.objectContaining({
         sourceType: "CUSTOM_ITEM",
         itemId: "c-1",
-      })
-    );
+      }),
+    ]);
   });
 });

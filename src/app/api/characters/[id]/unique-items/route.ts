@@ -2,14 +2,11 @@ import { getCharacter } from "@/app/lib/prisma/character";
 import { getCustomItem } from "@/app/lib/prisma/customItem";
 import { getGame, userIsInGame } from "@/app/lib/prisma/game";
 import {
-  addItemCopies,
+  createUniqueItemHeldBy,
   getEffectiveMaxUsesForUniqueCreate,
 } from "@/app/lib/prisma/itemCharacter";
 import { getItem } from "@/app/lib/prisma/item";
-import {
-  createUniqueItem,
-  prismaDataFromUniqueItemCreate,
-} from "@/app/lib/prisma/uniqueItem";
+import { prismaDataFromUniqueItemCreate } from "@/app/lib/prisma/uniqueItem";
 import { uniqueItemCreateSchema } from "@/app/lib/types/item";
 import type { AuthNextRequest } from "@/app/lib/types/api";
 import { auth } from "@/auth";
@@ -91,19 +88,16 @@ export const POST = auth(async (request: AuthNextRequest, { params }) => {
       }
     }
 
-    const uniqueItem = await createUniqueItem(
+    const maxUses = await getEffectiveMaxUsesForUniqueCreate(parsedBody);
+    const uniqueItem = await createUniqueItemHeldBy(
+      characterId,
       prismaDataFromUniqueItemCreate(
         request.auth.user.id,
         effectiveGameId,
         parsedBody
-      )
+      ),
+      maxUses
     );
-
-    const initialCurrentUsesMax =
-      await getEffectiveMaxUsesForUniqueCreate(parsedBody);
-    await addItemCopies(characterId, "UNIQUE_ITEM", uniqueItem.id, {
-      initialCurrentUsesMax,
-    });
 
     return NextResponse.json({ id: uniqueItem.id }, { status: 201 });
   } catch (error) {
