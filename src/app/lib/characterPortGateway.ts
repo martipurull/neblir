@@ -304,6 +304,17 @@ async function missingOfficialIds(refs: OfficialIdRefs): Promise<string[]> {
   ].filter((id) => !present.has(id));
 }
 
+async function officialItemSlotTypes(
+  itemIds: string[]
+): Promise<Map<string, string[]>> {
+  if (itemIds.length === 0) return new Map();
+  const items = await prisma.item.findMany({
+    where: { id: { in: itemIds } },
+    select: { id: true, equipSlotTypes: true },
+  });
+  return new Map(items.map((item) => [item.id, item.equipSlotTypes]));
+}
+
 async function readImage(key: string) {
   const config = getR2ConfigForKey(key);
   if (!config) {
@@ -597,7 +608,6 @@ async function insertImportedCharacter(
           characterId,
           sourceType: item.sourceType,
           itemId: item.recordId,
-          quantity: item.quantity,
           currentUses: item.currentUses,
           isEquipped: item.isEquipped,
           equipSlots: item.equipSlots,
@@ -633,6 +643,7 @@ export function prismaCharacterPortGateway(): CharacterPortGateway {
   return {
     loadCharacter,
     missingOfficialIds,
+    officialItemSlotTypes,
     readImage,
     writeImage,
     deleteImage,

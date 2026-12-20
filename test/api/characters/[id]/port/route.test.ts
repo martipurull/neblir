@@ -41,7 +41,7 @@ vi.mock("@/app/lib/characterPort", async () => {
 
 const portFile = {
   kind: "neblir.character-port",
-  version: 1,
+  version: 2,
   character: { generalInformation: { name: "Ada Lovelace" } },
 };
 

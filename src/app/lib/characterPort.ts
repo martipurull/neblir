@@ -7,6 +7,10 @@ import {
   vehicleMountedItemLocation,
   ITEM_LOCATION_CARRIED,
 } from "@/app/lib/constants/inventory";
+import {
+  expandItemHoldingStack,
+  type ItemHoldingSlotTypes,
+} from "@/app/lib/itemHolding";
 import { isCatalogueImageKey } from "@/app/lib/r2";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
@@ -305,7 +309,6 @@ const itemHoldingSchema = z.object({
   localId: z.string(),
   sourceType: z.enum(["GLOBAL_ITEM", "UNIQUE_ITEM"]),
   recordId: z.string(),
-  quantity: z.number().int(),
   currentUses: z.number().int(),
   isEquipped: z.boolean(),
   equipSlots: z.array(z.string()),
@@ -313,6 +316,11 @@ const itemHoldingSchema = z.object({
   customName: z.string().nullable(),
   status: itemStatusSchema,
   itemLocation: z.string(),
+});
+
+/** Version 1 holdings were stacks: one row per item with a quantity. */
+const stackedItemHoldingSchema = itemHoldingSchema.extend({
+  quantity: z.number().int(),
 });
 
 const vehicleHoldingSchema = z.object({
@@ -345,9 +353,13 @@ const botHoldingSchema = z.object({
   reactionsRemaining: z.number().int(),
 });
 
-const characterPortFileSchema = z.object({
+const characterPortHeaderSchema = z.object({
   kind: z.literal("neblir.character-port"),
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
+});
+
+const characterPortBodySchema = z.object({
+  kind: z.literal("neblir.character-port"),
   character: sheetSchema,
   activeVehicleLocalId: z.string().nullable(),
   wallet: z.array(
@@ -374,7 +386,6 @@ const characterPortFileSchema = z.object({
       grade: z.number().int(),
     })
   ),
-  inventory: z.array(itemHoldingSchema),
   vehicles: z.array(vehicleHoldingSchema),
   bots: z.array(botHoldingSchema),
   mounts: z.array(
@@ -402,7 +413,19 @@ const characterPortFileSchema = z.object({
   ),
 });
 
+const characterPortFileSchema = characterPortBodySchema.extend({
+  version: z.literal(2),
+  inventory: z.array(itemHoldingSchema),
+});
+
+const stackedCharacterPortFileSchema = characterPortBodySchema.extend({
+  version: z.literal(1),
+  inventory: z.array(stackedItemHoldingSchema),
+});
+
 export type CharacterPortFile = z.infer<typeof characterPortFileSchema>;
+type StackedCharacterPortFile = z.infer<typeof stackedCharacterPortFileSchema>;
+type StackedPortItemHolding = z.infer<typeof stackedItemHoldingSchema>;
 export type CharacterPortSheet = z.infer<typeof sheetSchema>;
 
 type SourceOverrideFields = Record<string, unknown>;
@@ -600,6 +623,8 @@ export type ImportedCharacter = {
 export type CharacterPortGateway = {
   loadCharacter(characterId: string): Promise<CharacterPortSource | null>;
   missingOfficialIds(refs: OfficialIdRefs): Promise<string[]>;
+  /** Slot types of each Official item found. A missing id is left out. */
+  officialItemSlotTypes(itemIds: string[]): Promise<Map<string, string[]>>;
   readImage(
     key: string
   ): Promise<{ mediaType: string; bytes: Uint8Array } | null>;
@@ -1242,9 +1267,180 @@ function embedRecords(source: CharacterPortSource) {
   return { items, vehicles, bots };
 }
 
-function itemHolding(
-  row: SourceItemHolding
-): z.infer<typeof itemHoldingSchema> {
+type PortItemHolding = z.infer<typeof itemHoldingSchema>;
+type PortMount = CharacterPortFile["mounts"][number];
+type PortInstall = CharacterPortFile["installs"][number];
+
+type StackedPortHoldings = {
+  inventory: StackedPortItemHolding[];
+  mounts: PortMount[];
+  installs: PortInstall[];
+  uniqueItems: EmbeddedUniqueItem[];
+  /** Vehicle, bot, and unique record local ids a new copy id must not reuse. */
+  otherLocalIds: string[];
+};
+
+function holdsSeveralCopies(row: StackedPortItemHolding): boolean {
+  return row.quantity > 1;
+}
+
+/** Where a holding's slot types come from: known now, an Official item, or nowhere. */
+type PortSlotTypeSource =
+  | { kind: "known"; equipSlotTypes: string[] }
+  | { kind: "official"; itemId: string; fallback: string[] | null }
+  | { kind: "unresolved" };
+
+function portSlotTypeSource(
+  row: StackedPortItemHolding,
+  uniqueItems: EmbeddedUniqueItem[]
+): PortSlotTypeSource {
+  if (row.sourceType === "GLOBAL_ITEM") {
+    return { kind: "official", itemId: row.recordId, fallback: null };
+  }
+  const unique = uniqueItems.find((item) => item.localId === row.recordId);
+  if (!unique) return { kind: "unresolved" };
+  if (unique.equipSlotTypesOverride != null) {
+    return { kind: "known", equipSlotTypes: unique.equipSlotTypesOverride };
+  }
+  if (unique.sourceType === "STANDALONE" || unique.itemId == null) {
+    return { kind: "known", equipSlotTypes: [] };
+  }
+  return { kind: "official", itemId: unique.itemId, fallback: [] };
+}
+
+function resolvePortSlotTypes(
+  source: PortSlotTypeSource,
+  officialSlotTypes: Map<string, string[]>
+): ItemHoldingSlotTypes | null {
+  if (source.kind === "unresolved") return null;
+  if (source.kind === "known") return { equipSlotTypes: source.equipSlotTypes };
+  const equipSlotTypes =
+    officialSlotTypes.get(source.itemId) ?? source.fallback;
+  return equipSlotTypes ? { equipSlotTypes } : null;
+}
+
+function copyLocalIdAllocator(taken: Set<string>) {
+  return (localId: string) => {
+    let suffix = 2;
+    while (taken.has(`${localId}:copy-${suffix}`)) suffix += 1;
+    const id = `${localId}:copy-${suffix}`;
+    taken.add(id);
+    return id;
+  };
+}
+
+function expandStackedHolding(
+  row: StackedPortItemHolding,
+  characterId: string,
+  slotTypes: ItemHoldingSlotTypes | null,
+  nextCopyLocalId: (localId: string) => string
+): PortItemHolding[] {
+  const copies = expandItemHoldingStack(
+    {
+      id: row.localId,
+      characterId,
+      sourceType: row.sourceType,
+      itemId: row.recordId,
+      quantity: row.quantity,
+      currentUses: row.currentUses,
+      equipSlots: row.equipSlots,
+      botEquipSlots: row.botEquipSlots,
+      customName: row.customName,
+      status: row.status,
+      itemLocation: row.itemLocation,
+    },
+    slotTypes
+  );
+  return copies.map((copy, index) => ({
+    localId: index === 0 ? row.localId : nextCopyLocalId(row.localId),
+    sourceType: row.sourceType,
+    recordId: row.recordId,
+    currentUses: copy.currentUses,
+    isEquipped: copy.isEquipped,
+    equipSlots: copy.equipSlots,
+    botEquipSlots: copy.botEquipSlots,
+    customName: row.customName,
+    status: row.status,
+    itemLocation: row.itemLocation,
+  }));
+}
+
+/**
+ * Turns stacked holdings into one holding per copy, by the same rule as the
+ * per-copy migration. Each extra copy of a mounted or installed stack is
+ * mounted or installed too.
+ */
+async function expandPortHoldings(
+  stacked: StackedPortHoldings,
+  characterId: string,
+  gateway: Pick<CharacterPortGateway, "officialItemSlotTypes">
+): Promise<Pick<CharacterPortFile, "inventory" | "mounts" | "installs">> {
+  const sources = new Map(
+    stacked.inventory
+      .filter(holdsSeveralCopies)
+      .map((row) => [row.localId, portSlotTypeSource(row, stacked.uniqueItems)])
+  );
+  const officialIds = [
+    ...new Set(
+      [...sources.values()].flatMap((source) =>
+        source.kind === "official" ? [source.itemId] : []
+      )
+    ),
+  ];
+  const officialSlotTypes =
+    officialIds.length === 0
+      ? new Map<string, string[]>()
+      : await gateway.officialItemSlotTypes(officialIds);
+  const nextCopyLocalId = copyLocalIdAllocator(
+    new Set([
+      ...stacked.inventory.map((row) => row.localId),
+      ...stacked.uniqueItems.map((item) => item.localId),
+      ...stacked.otherLocalIds,
+    ])
+  );
+  const copyIdsByLocalId = new Map<string, string[]>();
+  const inventory: PortItemHolding[] = [];
+
+  for (const row of stacked.inventory) {
+    const { quantity: _quantity, ...holding } = row;
+    const source = sources.get(row.localId);
+    if (!source) {
+      inventory.push(holding);
+      continue;
+    }
+    const copies = expandStackedHolding(
+      row,
+      characterId,
+      resolvePortSlotTypes(source, officialSlotTypes),
+      nextCopyLocalId
+    );
+    copyIdsByLocalId.set(
+      row.localId,
+      copies.map((copy) => copy.localId)
+    );
+    inventory.push(...copies);
+  }
+
+  const copiesOf = (itemLocalId: string) =>
+    copyIdsByLocalId.get(itemLocalId) ?? [itemLocalId];
+  return {
+    inventory,
+    mounts: stacked.mounts.flatMap((mount) =>
+      copiesOf(mount.itemLocalId).map((itemLocalId) => ({
+        ...mount,
+        itemLocalId,
+      }))
+    ),
+    installs: stacked.installs.flatMap((install) =>
+      copiesOf(install.itemLocalId).map((itemLocalId) => ({
+        ...install,
+        itemLocalId,
+      }))
+    ),
+  };
+}
+
+function stackedItemHolding(row: SourceItemHolding): StackedPortItemHolding {
   const unique = row.sourceType !== "GLOBAL_ITEM";
   return {
     localId: row.id,
@@ -1324,7 +1520,9 @@ async function embedImageKey(
   return id;
 }
 
-function officialRefs(file: CharacterPortFile): OfficialIdRefs {
+function officialRefs(
+  file: CharacterPortFile | StackedCharacterPortFile
+): OfficialIdRefs {
   const itemIds: string[] = [];
   const vehicleIds: string[] = [];
   const botIds: string[] = [];
@@ -1446,7 +1644,7 @@ async function writePortImages(
   return written;
 }
 
-function assertFileLinks(file: CharacterPortFile) {
+function assertFileLinks(file: CharacterPortFile | StackedCharacterPortFile) {
   const itemIds = new Set(file.uniqueItems.map((item) => item.localId));
   const vehicleIds = new Set(
     file.uniqueVehicles.map((vehicle) => vehicle.localId)
@@ -1594,9 +1792,32 @@ export async function exportCharacterPort(
       ),
     });
   }
+  const holdings = await expandPortHoldings(
+    {
+      inventory: (source.inventory ?? []).map(stackedItemHolding),
+      mounts: (source.mounts ?? []).map((mount) => ({
+        vehicleLocalId: mount.vehicleCharacterId,
+        itemLocalId: mount.itemCharacterId,
+        mountSlot: mount.mountSlot ?? null,
+      })),
+      installs: (source.installs ?? []).map((install) => ({
+        botLocalId: install.botCharacterId,
+        itemLocalId: install.itemCharacterId,
+      })),
+      uniqueItems: embedded.items,
+      otherLocalIds: [
+        ...(source.vehicles ?? []).map((vehicle) => vehicle.id),
+        ...(source.bots ?? []).map((bot) => bot.id),
+        ...embedded.vehicles.map((vehicle) => vehicle.localId),
+        ...embedded.bots.map((bot) => bot.localId),
+      ],
+    },
+    characterId,
+    gateway
+  );
   const built = {
     kind: "neblir.character-port" as const,
-    version: 1 as const,
+    version: 2 as const,
     character: {
       ...source.sheet,
       generalInformation: {
@@ -1608,18 +1829,11 @@ export async function exportCharacterPort(
     wallet: source.wallet ?? [],
     paths,
     features: source.features ?? [],
-    inventory: (source.inventory ?? []).map(itemHolding),
+    inventory: holdings.inventory,
     vehicles: (source.vehicles ?? []).map(vehicleHolding),
     bots: (source.bots ?? []).map(botHolding),
-    mounts: (source.mounts ?? []).map((mount) => ({
-      vehicleLocalId: mount.vehicleCharacterId,
-      itemLocalId: mount.itemCharacterId,
-      mountSlot: mount.mountSlot ?? null,
-    })),
-    installs: (source.installs ?? []).map((install) => ({
-      botLocalId: install.botCharacterId,
-      itemLocalId: install.itemCharacterId,
-    })),
+    mounts: holdings.mounts,
+    installs: holdings.installs,
     uniqueItems,
     uniqueVehicles,
     uniqueBots,
@@ -1642,19 +1856,32 @@ function invalidCharacterPortFile(error: z.ZodError): CharacterPortError {
   return new CharacterPortError(`Character port file is not valid. ${details}`);
 }
 
+function parseCharacterPortFile(
+  file: unknown
+): CharacterPortFile | StackedCharacterPortFile {
+  const header = characterPortHeaderSchema.safeParse(file);
+  if (!header.success) {
+    throw invalidCharacterPortFile(header.error);
+  }
+  const parsed =
+    header.data.version === 1
+      ? stackedCharacterPortFileSchema.safeParse(file)
+      : characterPortFileSchema.safeParse(file);
+  if (!parsed.success) {
+    throw invalidCharacterPortFile(parsed.error);
+  }
+  return parsed.data;
+}
+
 export async function importCharacterPort(
   file: unknown,
   ownerUserId: string,
   gateway: CharacterPortGateway
 ): Promise<{ characterId: string }> {
-  const parsed = characterPortFileSchema.safeParse(file);
-  if (!parsed.success) {
-    throw invalidCharacterPortFile(parsed.error);
-  }
-  const port = parsed.data;
-  assertFileLinks(port);
+  const parsed = parseCharacterPortFile(file);
+  assertFileLinks(parsed);
   const missing = [
-    ...new Set(await gateway.missingOfficialIds(officialRefs(port))),
+    ...new Set(await gateway.missingOfficialIds(officialRefs(parsed))),
   ]
     .filter((id) => id.length > 0)
     .sort((left, right) => left.localeCompare(right));
@@ -1663,6 +1890,27 @@ export async function importCharacterPort(
       missing.length === 1 ? "Missing Official id" : "Missing Official ids";
     throw new CharacterPortError(`${label}: ${missing.join(", ")}`);
   }
+  const characterId = newId();
+  const port: CharacterPortFile =
+    parsed.version === 1
+      ? {
+          ...parsed,
+          version: 2,
+          ...(await expandPortHoldings(
+            {
+              ...parsed,
+              otherLocalIds: [
+                ...parsed.vehicles.map((vehicle) => vehicle.localId),
+                ...parsed.bots.map((bot) => bot.localId),
+                ...parsed.uniqueVehicles.map((vehicle) => vehicle.localId),
+                ...parsed.uniqueBots.map((bot) => bot.localId),
+              ],
+            },
+            characterId,
+            gateway
+          )),
+        }
+      : parsed;
   const imageKeys = await writePortImages(port, gateway);
   const ids = new Map<string, string>();
   const allocate = (localId: string) => {
@@ -1716,7 +1964,7 @@ export async function importCharacterPort(
         : row.recordId,
   }));
   const draft: ImportedCharacter = {
-    characterId: newId(),
+    characterId,
     ownerUserId,
     sheet: {
       ...port.character,
@@ -1749,7 +1997,6 @@ export async function importCharacterPort(
       id: row.id,
       sourceType: row.sourceType,
       recordId: row.recordId,
-      quantity: row.quantity,
       currentUses: row.currentUses,
       isEquipped: row.isEquipped,
       equipSlots: row.equipSlots,

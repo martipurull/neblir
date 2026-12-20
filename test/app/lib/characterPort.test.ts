@@ -189,6 +189,13 @@ function officialSource(): CharacterPortSource {
   };
 }
 
+const OFFICIAL_SLOT_TYPES = new Map<string, string[]>([
+  ["item-pack", ["BODY"]],
+  ["item-grenade", ["HAND"]],
+  ["item-cannon", []],
+  ["item-harness", ["HAND", "BODY"]],
+]);
+
 function createGateway(
   source: CharacterPortSource,
   options?: {
@@ -226,6 +233,13 @@ function createGateway(
       ];
       return requested.filter((id) => missing.has(id));
     },
+    officialItemSlotTypes: async (itemIds) =>
+      new Map(
+        itemIds.flatMap((id) => {
+          const types = OFFICIAL_SLOT_TYPES.get(id);
+          return types ? [[id, types] as const] : [];
+        })
+      ),
     readImage: async (key) => stored.get(key) ?? null,
     writeImage: async (input) => {
       if (options?.failWrite) throw new Error("upload failed");
@@ -254,6 +268,16 @@ describe("character port", () => {
     const { gateway, inserts, imageWrites } = createGateway(officialSource());
     const file = await exportCharacterPort("char-1", gateway);
     expect(file).not.toBeNull();
+    expect(file?.version).toBe(2);
+    expect(file?.inventory.some((row) => "quantity" in row)).toBe(false);
+    const exportedPacks = file?.inventory.filter(
+      (row) => row.recordId === "item-pack"
+    );
+    expect(exportedPacks?.map((row) => row.equipSlots)).toEqual([["BODY"], []]);
+    expect(exportedPacks?.[0]?.localId).toBe("hold-carried");
+    expect(new Set(file?.inventory.map((row) => row.localId)).size).toBe(
+      file?.inventory.length
+    );
     const encoded = JSON.stringify(file);
     expect(encoded).not.toContain("game-left-behind");
     expect(encoded).not.toContain("npc-left-behind");
@@ -306,16 +330,24 @@ describe("character port", () => {
     );
     expect(imageWrites[0]).toEqual({ kind: "characters", bytes: PORTRAIT });
 
-    const carried = draft?.inventory.find(
+    const packs = draft?.inventory.filter(
       (row) => row.recordId === "item-pack"
     );
-    expect(carried).toMatchObject({
+    expect(packs).toHaveLength(2);
+    expect(packs?.[0]).toMatchObject({
       sourceType: "GLOBAL_ITEM",
-      quantity: 2,
       isEquipped: true,
       equipSlots: ["BODY"],
       itemLocation: "Dock seven",
     });
+    expect(packs?.[1]).toMatchObject({
+      sourceType: "GLOBAL_ITEM",
+      isEquipped: false,
+      equipSlots: [],
+      itemLocation: "Dock seven",
+    });
+    expect(packs?.[0]?.id).not.toBe(packs?.[1]?.id);
+    expect(draft?.inventory.some((row) => "quantity" in row)).toBe(false);
     const vehicle = draft?.vehicles[0];
     const cargo = draft?.inventory.find(
       (row) => row.recordId === "item-ration"
@@ -705,6 +737,161 @@ describe("character port", () => {
     expect(inserts[0]).toEqual(firstDraft);
     expect(inserts[1]?.characterId).toBe(second.characterId);
     expect(inserts[1]?.ownerUserId).toBe("super-1");
+  });
+
+  it("imports a version 1 stack as one holding per copy, sharing charges, slots, and mounts", async () => {
+    const source: CharacterPortSource = {
+      sheet: sheet(null),
+      inventory: [
+        {
+          id: "hold-grenades",
+          sourceType: "GLOBAL_ITEM",
+          itemId: "item-grenade",
+        },
+        {
+          id: "hold-cannons",
+          sourceType: "GLOBAL_ITEM",
+          itemId: "item-cannon",
+          itemLocation: "vehicle-mounted:veh-hold",
+        },
+        { id: "hold-rigs", sourceType: "STANDALONE", itemId: "unique-rig" },
+        {
+          id: "hold-harnesses",
+          sourceType: "UNIQUE_ITEM",
+          itemId: "unique-harness",
+          itemLocation: "bot-installed:bot-hold",
+        },
+      ],
+      vehicles: [
+        {
+          id: "veh-hold",
+          sourceType: "GLOBAL_VEHICLE",
+          vehicleId: "vehicle-skiff",
+          currentHp: 18,
+        },
+      ],
+      bots: [
+        {
+          id: "bot-hold",
+          sourceType: "OFFICIAL",
+          botId: "bot-scout",
+          currentHp: 6,
+        },
+      ],
+      mounts: [
+        {
+          vehicleCharacterId: "veh-hold",
+          itemCharacterId: "hold-cannons",
+          mountSlot: "hood",
+        },
+      ],
+      installs: [
+        { botCharacterId: "bot-hold", itemCharacterId: "hold-harnesses" },
+      ],
+      uniqueItems: [
+        {
+          id: "unique-rig",
+          sourceType: "STANDALONE",
+          nameOverride: "Rig",
+          equipSlotTypesOverride: ["HAND", "BODY"],
+        },
+        {
+          id: "unique-harness",
+          sourceType: "GLOBAL_ITEM",
+          itemId: "item-harness",
+          nameOverride: "Harness",
+        },
+      ],
+    };
+    const { gateway, inserts } = createGateway(source);
+    const exported = await exportCharacterPort("char-1", gateway);
+    const versionOne = {
+      ...exported,
+      version: 1,
+      inventory: exported?.inventory.map((row) => {
+        if (row.recordId === "item-grenade") {
+          return {
+            ...row,
+            quantity: 3,
+            currentUses: 7,
+            isEquipped: true,
+            equipSlots: ["HAND", "HAND"],
+          };
+        }
+        if (row.localId === "hold-rigs" || row.localId === "hold-harnesses") {
+          return {
+            ...row,
+            quantity: 2,
+            isEquipped: true,
+            equipSlots: ["HAND", "BODY", "HAND", "BODY"],
+          };
+        }
+        return { ...row, quantity: row.recordId === "item-cannon" ? 2 : 1 };
+      }),
+    };
+
+    await importCharacterPort(versionOne, "super-1", gateway);
+    const draft = inserts[0];
+    const grenades = draft?.inventory.filter(
+      (row) => row.recordId === "item-grenade"
+    );
+    expect(grenades?.map((row) => row.currentUses)).toEqual([3, 2, 2]);
+    expect(grenades?.map((row) => row.equipSlots)).toEqual([
+      ["HAND"],
+      ["HAND"],
+      [],
+    ]);
+    expect(grenades?.map((row) => row.isEquipped)).toEqual([true, true, false]);
+    expect(new Set(grenades?.map((row) => row.id)).size).toBe(3);
+
+    const vehicleId = draft?.vehicles[0]?.id;
+    const cannons = draft?.inventory.filter(
+      (row) => row.recordId === "item-cannon"
+    );
+    expect(cannons?.map((row) => row.itemLocation)).toEqual([
+      `vehicle-mounted:${vehicleId}`,
+      `vehicle-mounted:${vehicleId}`,
+    ]);
+    expect(draft?.mounts).toEqual(
+      cannons?.map((cannon) => ({
+        vehicleCharacterId: vehicleId,
+        itemCharacterId: cannon.id,
+        mountSlot: "hood",
+      }))
+    );
+
+    const holdingsOf = (name: string) => {
+      const unique = draft?.uniqueItems.find(
+        (item) => item.nameOverride === name
+      );
+      return draft?.inventory.filter((row) => row.recordId === unique?.id);
+    };
+    const rigs = holdingsOf("Rig");
+    expect(rigs?.map((row) => row.equipSlots)).toEqual([
+      ["HAND", "BODY"],
+      ["HAND", "BODY"],
+    ]);
+    const harnesses = holdingsOf("Harness");
+    expect(harnesses?.map((row) => row.equipSlots)).toEqual([
+      ["HAND", "BODY"],
+      ["HAND", "BODY"],
+    ]);
+    const botId = draft?.bots[0]?.id;
+    expect(draft?.installs).toEqual(
+      harnesses?.map((harness) => ({
+        botCharacterId: botId,
+        itemCharacterId: harness.id,
+      }))
+    );
+  });
+
+  it("rejects a character port version it does not know and writes nothing", async () => {
+    const { gateway, inserts } = createGateway(officialSource());
+    const file = await exportCharacterPort("char-1", gateway);
+    await expect(
+      importCharacterPort({ ...file, version: 3 }, "super-1", gateway)
+    ).rejects.toThrow(/Character port file is not valid\. version:/);
+    expect(inserts).toHaveLength(0);
   });
 
   it("rejects a file that is not a character port and writes nothing", async () => {
