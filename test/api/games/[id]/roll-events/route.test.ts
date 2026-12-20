@@ -24,9 +24,9 @@ const prismaMocks = vi.hoisted(() => ({
   discordOutbox: { create: vi.fn() },
   user: { findUnique: vi.fn() },
   itemCharacter: { findUnique: vi.fn() },
-  item: { findUnique: vi.fn() },
-  customItem: { findUnique: vi.fn() },
-  uniqueItem: { findUnique: vi.fn() },
+  item: { findUnique: vi.fn(), findMany: vi.fn() },
+  customItem: { findUnique: vi.fn(), findMany: vi.fn() },
+  uniqueItem: { findUnique: vi.fn(), findMany: vi.fn() },
 }));
 
 vi.mock("@/app/lib/prisma/game", () => ({
@@ -61,6 +61,19 @@ vi.mock("@/app/lib/prisma/botHandWeapon", () => ({
   spendBotWeaponUse: (...args: unknown[]) => spendBotWeaponUseMock(...args),
 }));
 
+async function rowsForFindMany(
+  findUnique: (args: { where: { id: string } }) => Promise<unknown>,
+  args: { where?: { id?: { in?: string[] } } }
+) {
+  const ids = args.where?.id?.in ?? [];
+  const rows = [];
+  for (const id of ids) {
+    const row = await findUnique({ where: { id } });
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
 describe("/api/games/[id]/roll-events", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -78,6 +91,18 @@ describe("/api/games/[id]/roll-events", () => {
     prismaMocks.item.findUnique.mockResolvedValue(null);
     prismaMocks.customItem.findUnique.mockResolvedValue(null);
     prismaMocks.uniqueItem.findUnique.mockResolvedValue(null);
+    prismaMocks.item.findMany.mockImplementation(
+      (args: { where?: { id?: { in?: string[] } } }) =>
+        rowsForFindMany(prismaMocks.item.findUnique, args)
+    );
+    prismaMocks.customItem.findMany.mockImplementation(
+      (args: { where?: { id?: { in?: string[] } } }) =>
+        rowsForFindMany(prismaMocks.customItem.findUnique, args)
+    );
+    prismaMocks.uniqueItem.findMany.mockImplementation(
+      (args: { where?: { id?: { in?: string[] } } }) =>
+        rowsForFindMany(prismaMocks.uniqueItem.findUnique, args)
+    );
     getBotCharacterRowMock.mockResolvedValue(null);
     resolveHoldingTemplateMock.mockResolvedValue(null);
     setBotReactionsRemainingMock.mockResolvedValue({});

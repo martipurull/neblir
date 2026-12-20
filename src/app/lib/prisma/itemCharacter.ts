@@ -1,4 +1,11 @@
-import type { ItemCharacter, ItemSourceType, Prisma } from "@prisma/client";
+import type {
+  CustomItem,
+  Item,
+  ItemCharacter,
+  ItemSourceType,
+  Prisma,
+  UniqueItem,
+} from "@prisma/client";
 import type { UniqueItemCreate } from "@/app/lib/types/item";
 import { ITEM_LOCATION_CARRIED } from "@/app/lib/constants/inventory";
 import {
@@ -110,159 +117,261 @@ export async function getMaxUsesForItem(
   }
 }
 
-async function resolveItem(sourceType: ItemSourceType, itemId: string) {
-  switch (sourceType) {
-    case "GLOBAL_ITEM": {
-      const row = await prisma.item.findUnique({ where: { id: itemId } });
-      return row ? mapPrismaItemToApi(row) : null;
-    }
-    case "CUSTOM_ITEM": {
-      const row = await prisma.customItem.findUnique({ where: { id: itemId } });
-      return row ? mapPrismaCustomItemToApi(row) : null;
-    }
-    case "UNIQUE_ITEM": {
-      const uniqueItem = await prisma.uniqueItem.findUnique({
-        where: { id: itemId },
-      });
-      if (!uniqueItem) return null;
+function holdingItemKey(sourceType: ItemSourceType, itemId: string) {
+  return `${sourceType}:${itemId}`;
+}
 
-      if (uniqueItem.sourceType === "STANDALONE") {
-        return buildStandaloneResolvedItem(uniqueItem);
-      }
+function distinctIds(ids: string[]) {
+  return [...new Set(ids)];
+}
 
-      if (uniqueItem.itemId == null) {
-        return buildStandaloneResolvedItem(uniqueItem);
-      }
+function applyUniqueItemOverrides(
+  uniqueItem: UniqueItem,
+  templateApi:
+    | ReturnType<typeof mapPrismaItemToApi>
+    | ReturnType<typeof mapPrismaCustomItemToApi>
+) {
+  return {
+    ...templateApi,
+    ...(uniqueItem.nameOverride != null && {
+      name: uniqueItem.nameOverride,
+    }),
+    ...(uniqueItem.descriptionOverride != null && {
+      description: uniqueItem.descriptionOverride,
+    }),
+    ...(uniqueItem.attackRollOverride?.length && {
+      attackRoll: uniqueItem.attackRollOverride,
+    }),
+    ...(uniqueItem.attackMeleeBonusOverride != null && {
+      attackMeleeBonus: uniqueItem.attackMeleeBonusOverride,
+    }),
+    ...(uniqueItem.attackRangeBonusOverride != null && {
+      attackRangeBonus: uniqueItem.attackRangeBonusOverride,
+    }),
+    ...(uniqueItem.attackThrowBonusOverride != null && {
+      attackThrowBonus: uniqueItem.attackThrowBonusOverride,
+    }),
+    ...(uniqueItem.defenceMeleeBonusOverride != null && {
+      defenceMeleeBonus: uniqueItem.defenceMeleeBonusOverride,
+    }),
+    ...(uniqueItem.defenceRangeBonusOverride != null && {
+      defenceRangeBonus: uniqueItem.defenceRangeBonusOverride,
+    }),
+    ...(uniqueItem.gridAttackBonusOverride != null && {
+      gridAttackBonus: uniqueItem.gridAttackBonusOverride,
+    }),
+    ...(uniqueItem.gridDefenceBonusOverride != null && {
+      gridDefenceBonus: uniqueItem.gridDefenceBonusOverride,
+    }),
+    ...(uniqueItem.effectiveRangeOverride != null && {
+      effectiveRange: uniqueItem.effectiveRangeOverride,
+    }),
+    ...(uniqueItem.maxRangeOverride != null && {
+      maxRange: uniqueItem.maxRangeOverride,
+    }),
+    ...(uniqueItem.confCostOverride != null && {
+      confCost: uniqueItem.confCostOverride,
+    }),
+    ...(uniqueItem.costInfoOverride != null && {
+      costInfo: uniqueItem.costInfoOverride,
+    }),
+    ...(uniqueItem.damageOverride != null && {
+      damage: uniqueItem.damageOverride,
+    }),
+    ...(uniqueItem.imageKeyOverride != null && {
+      imageKey: uniqueItem.imageKeyOverride,
+    }),
+    ...(uniqueItem.notesOverride != null && {
+      notes: uniqueItem.notesOverride,
+    }),
+    ...(uniqueItem.usageOverride != null && {
+      usage: uniqueItem.usageOverride,
+    }),
+    ...(uniqueItem.weightOverride != null && {
+      weight: uniqueItem.weightOverride,
+    }),
+    ...(uniqueItem.equippableOverride != null && {
+      equippable: uniqueItem.equippableOverride,
+    }),
+    ...(uniqueItem.vehicleMountableOverride != null && {
+      vehicleMountable: uniqueItem.vehicleMountableOverride,
+    }),
+    ...(uniqueItem.botInstallableOverride != null && {
+      botInstallable: uniqueItem.botInstallableOverride,
+    }),
+    ...("botActionsOverride" in uniqueItem &&
+    uniqueItem.botActionsOverride != null
+      ? {
+          botActions: readBotActionList(uniqueItem.botActionsOverride),
+        }
+      : {}),
+    ...("equipSlotTypesOverride" in uniqueItem &&
+      uniqueItem.equipSlotTypesOverride != null && {
+        equipSlotTypes: Array.isArray(uniqueItem.equipSlotTypesOverride)
+          ? (uniqueItem.equipSlotTypesOverride as string[])
+          : [],
+      }),
+    ...("equipSlotCostOverride" in uniqueItem &&
+      uniqueItem.equipSlotCostOverride != null && {
+        equipSlotCost: uniqueItem.equipSlotCostOverride as number,
+      }),
+    ...(uniqueItem.maxUsesOverride != null && {
+      maxUses: uniqueItem.maxUsesOverride,
+    }),
+    ...(uniqueItem.modifiesAttributeOverride != null && {
+      modifiesAttribute:
+        PRISMA_TO_ATTRIBUTE_PATH_API[uniqueItem.modifiesAttributeOverride],
+    }),
+    ...(uniqueItem.attributeModOverride != null && {
+      attributeMod: uniqueItem.attributeModOverride,
+    }),
+    ...(uniqueItem.modifiesSkillOverride != null && {
+      modifiesSkill:
+        PRISMA_TO_GENERAL_SKILL_API[uniqueItem.modifiesSkillOverride],
+    }),
+    ...(uniqueItem.skillModOverride != null && {
+      skillMod: uniqueItem.skillModOverride,
+    }),
+    ...(uniqueItem.isSpeedAlteredOverride != null && {
+      isSpeedAltered: uniqueItem.isSpeedAlteredOverride,
+    }),
+    specialTag: uniqueItem.specialTag,
+    _resolvedFrom: "UNIQUE_ITEM" as const,
+    _uniqueItemId: uniqueItem.id,
+    ...(uniqueItem.gameId != null && { gameId: uniqueItem.gameId }),
+  };
+}
 
-      const template =
-        uniqueItem.sourceType === "GLOBAL_ITEM"
-          ? await prisma.item.findUnique({ where: { id: uniqueItem.itemId } })
-          : await prisma.customItem.findUnique({
-              where: { id: uniqueItem.itemId },
-            });
-
-      if (!template) {
-        return buildStandaloneResolvedItem(uniqueItem);
-      }
-
-      const templateApi =
-        "gameId" in template
-          ? mapPrismaCustomItemToApi(template)
-          : mapPrismaItemToApi(template);
-
-      return {
-        ...templateApi,
-        ...(uniqueItem.nameOverride != null && {
-          name: uniqueItem.nameOverride,
-        }),
-        ...(uniqueItem.descriptionOverride != null && {
-          description: uniqueItem.descriptionOverride,
-        }),
-        ...(uniqueItem.attackRollOverride?.length && {
-          attackRoll: uniqueItem.attackRollOverride,
-        }),
-        ...(uniqueItem.attackMeleeBonusOverride != null && {
-          attackMeleeBonus: uniqueItem.attackMeleeBonusOverride,
-        }),
-        ...(uniqueItem.attackRangeBonusOverride != null && {
-          attackRangeBonus: uniqueItem.attackRangeBonusOverride,
-        }),
-        ...(uniqueItem.attackThrowBonusOverride != null && {
-          attackThrowBonus: uniqueItem.attackThrowBonusOverride,
-        }),
-        ...(uniqueItem.defenceMeleeBonusOverride != null && {
-          defenceMeleeBonus: uniqueItem.defenceMeleeBonusOverride,
-        }),
-        ...(uniqueItem.defenceRangeBonusOverride != null && {
-          defenceRangeBonus: uniqueItem.defenceRangeBonusOverride,
-        }),
-        ...(uniqueItem.gridAttackBonusOverride != null && {
-          gridAttackBonus: uniqueItem.gridAttackBonusOverride,
-        }),
-        ...(uniqueItem.gridDefenceBonusOverride != null && {
-          gridDefenceBonus: uniqueItem.gridDefenceBonusOverride,
-        }),
-        ...(uniqueItem.effectiveRangeOverride != null && {
-          effectiveRange: uniqueItem.effectiveRangeOverride,
-        }),
-        ...(uniqueItem.maxRangeOverride != null && {
-          maxRange: uniqueItem.maxRangeOverride,
-        }),
-        ...(uniqueItem.confCostOverride != null && {
-          confCost: uniqueItem.confCostOverride,
-        }),
-        ...(uniqueItem.costInfoOverride != null && {
-          costInfo: uniqueItem.costInfoOverride,
-        }),
-        ...(uniqueItem.damageOverride != null && {
-          damage: uniqueItem.damageOverride,
-        }),
-        ...(uniqueItem.imageKeyOverride != null && {
-          imageKey: uniqueItem.imageKeyOverride,
-        }),
-        ...(uniqueItem.notesOverride != null && {
-          notes: uniqueItem.notesOverride,
-        }),
-        ...(uniqueItem.usageOverride != null && {
-          usage: uniqueItem.usageOverride,
-        }),
-        ...(uniqueItem.weightOverride != null && {
-          weight: uniqueItem.weightOverride,
-        }),
-        ...(uniqueItem.equippableOverride != null && {
-          equippable: uniqueItem.equippableOverride,
-        }),
-        ...(uniqueItem.vehicleMountableOverride != null && {
-          vehicleMountable: uniqueItem.vehicleMountableOverride,
-        }),
-        ...(uniqueItem.botInstallableOverride != null && {
-          botInstallable: uniqueItem.botInstallableOverride,
-        }),
-        ...("botActionsOverride" in uniqueItem &&
-        uniqueItem.botActionsOverride != null
-          ? {
-              botActions: readBotActionList(uniqueItem.botActionsOverride),
-            }
-          : {}),
-        ...("equipSlotTypesOverride" in uniqueItem &&
-          uniqueItem.equipSlotTypesOverride != null && {
-            equipSlotTypes: Array.isArray(uniqueItem.equipSlotTypesOverride)
-              ? (uniqueItem.equipSlotTypesOverride as string[])
-              : [],
-          }),
-        ...("equipSlotCostOverride" in uniqueItem &&
-          uniqueItem.equipSlotCostOverride != null && {
-            equipSlotCost: uniqueItem.equipSlotCostOverride as number,
-          }),
-        ...(uniqueItem.maxUsesOverride != null && {
-          maxUses: uniqueItem.maxUsesOverride,
-        }),
-        ...(uniqueItem.modifiesAttributeOverride != null && {
-          modifiesAttribute:
-            PRISMA_TO_ATTRIBUTE_PATH_API[uniqueItem.modifiesAttributeOverride],
-        }),
-        ...(uniqueItem.attributeModOverride != null && {
-          attributeMod: uniqueItem.attributeModOverride,
-        }),
-        ...(uniqueItem.modifiesSkillOverride != null && {
-          modifiesSkill:
-            PRISMA_TO_GENERAL_SKILL_API[uniqueItem.modifiesSkillOverride],
-        }),
-        ...(uniqueItem.skillModOverride != null && {
-          skillMod: uniqueItem.skillModOverride,
-        }),
-        ...(uniqueItem.isSpeedAlteredOverride != null && {
-          isSpeedAltered: uniqueItem.isSpeedAlteredOverride,
-        }),
-        specialTag: uniqueItem.specialTag,
-        _resolvedFrom: "UNIQUE_ITEM" as const,
-        _uniqueItemId: uniqueItem.id,
-        ...(uniqueItem.gameId != null && { gameId: uniqueItem.gameId }),
-      };
-    }
-    default:
-      return null;
+function resolveUniqueHoldingItem(
+  uniqueItem: UniqueItem,
+  officialById: Map<string, Item>,
+  customById: Map<string, CustomItem>
+) {
+  if (uniqueItem.sourceType === "STANDALONE" || uniqueItem.itemId == null) {
+    return buildStandaloneResolvedItem(uniqueItem);
   }
+
+  const template =
+    uniqueItem.sourceType === "GLOBAL_ITEM"
+      ? officialById.get(uniqueItem.itemId)
+      : customById.get(uniqueItem.itemId);
+
+  if (!template) {
+    return buildStandaloneResolvedItem(uniqueItem);
+  }
+
+  const templateApi =
+    "gameId" in template
+      ? mapPrismaCustomItemToApi(template)
+      : mapPrismaItemToApi(template);
+
+  return applyUniqueItemOverrides(uniqueItem, templateApi);
+}
+
+async function loadResolvedItems(
+  holdings: Array<{ sourceType: ItemSourceType; itemId: string }>
+) {
+  const officialIds = distinctIds(
+    holdings
+      .filter((holding) => holding.sourceType === "GLOBAL_ITEM")
+      .map((holding) => holding.itemId)
+  );
+  const customIds = distinctIds(
+    holdings
+      .filter((holding) => holding.sourceType === "CUSTOM_ITEM")
+      .map((holding) => holding.itemId)
+  );
+  const uniqueIds = distinctIds(
+    holdings
+      .filter((holding) => holding.sourceType === "UNIQUE_ITEM")
+      .map((holding) => holding.itemId)
+  );
+
+  const uniqueRows =
+    uniqueIds.length > 0
+      ? await prisma.uniqueItem.findMany({
+          where: { id: { in: uniqueIds } },
+        })
+      : [];
+
+  const officialTemplateIds = uniqueRows
+    .filter(
+      (uniqueItem) =>
+        uniqueItem.sourceType === "GLOBAL_ITEM" && uniqueItem.itemId != null
+    )
+    .map((uniqueItem) => uniqueItem.itemId as string);
+  const customTemplateIds = uniqueRows
+    .filter(
+      (uniqueItem) =>
+        uniqueItem.sourceType === "CUSTOM_ITEM" && uniqueItem.itemId != null
+    )
+    .map((uniqueItem) => uniqueItem.itemId as string);
+
+  const officialLookupIds = distinctIds([
+    ...officialIds,
+    ...officialTemplateIds,
+  ]);
+  const customLookupIds = distinctIds([...customIds, ...customTemplateIds]);
+
+  const [officialRows, customRows] = await Promise.all([
+    officialLookupIds.length > 0
+      ? prisma.item.findMany({ where: { id: { in: officialLookupIds } } })
+      : Promise.resolve([]),
+    customLookupIds.length > 0
+      ? prisma.customItem.findMany({
+          where: { id: { in: customLookupIds } },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const officialById = new Map(officialRows.map((row) => [row.id, row]));
+  const customById = new Map(customRows.map((row) => [row.id, row]));
+  const uniqueById = new Map(uniqueRows.map((row) => [row.id, row]));
+
+  const resolved = new Map<
+    string,
+    | ReturnType<typeof mapPrismaItemToApi>
+    | ReturnType<typeof mapPrismaCustomItemToApi>
+    | ReturnType<typeof buildStandaloneResolvedItem>
+    | ReturnType<typeof applyUniqueItemOverrides>
+    | null
+  >();
+
+  for (const holding of holdings) {
+    const key = holdingItemKey(holding.sourceType, holding.itemId);
+    if (resolved.has(key)) continue;
+    switch (holding.sourceType) {
+      case "GLOBAL_ITEM": {
+        const row = officialById.get(holding.itemId);
+        resolved.set(key, row ? mapPrismaItemToApi(row) : null);
+        break;
+      }
+      case "CUSTOM_ITEM": {
+        const row = customById.get(holding.itemId);
+        resolved.set(key, row ? mapPrismaCustomItemToApi(row) : null);
+        break;
+      }
+      case "UNIQUE_ITEM": {
+        const uniqueItem = uniqueById.get(holding.itemId);
+        resolved.set(
+          key,
+          uniqueItem
+            ? resolveUniqueHoldingItem(uniqueItem, officialById, customById)
+            : null
+        );
+        break;
+      }
+      default:
+        resolved.set(key, null);
+    }
+  }
+
+  return resolved;
+}
+
+async function resolveItem(sourceType: ItemSourceType, itemId: string) {
+  const resolved = await loadResolvedItems([{ sourceType, itemId }]);
+  return resolved.get(holdingItemKey(sourceType, itemId)) ?? null;
 }
 
 export async function resolvedItemBotActions(
@@ -282,24 +391,17 @@ export async function getCharacterInventory(characterId: string) {
   const records = await prisma.itemCharacter.findMany({
     where: { characterId },
   });
-
-  const resolvedRecords = await Promise.all(
-    records.map(async (record) => {
-      const item = await resolveItem(record.sourceType, record.itemId);
-      return { ...record, item };
-    })
-  );
-
-  return resolvedRecords;
+  return hydrateItemCharacters(records);
 }
 
 export async function hydrateItemCharacters(records: ItemCharacter[]) {
-  return Promise.all(
-    records.map(async (record) => {
-      const item = await resolveItem(record.sourceType, record.itemId);
-      return { ...record, item };
-    })
-  );
+  if (records.length === 0) return [];
+  const resolved = await loadResolvedItems(records);
+  return records.map((record) => ({
+    ...record,
+    item:
+      resolved.get(holdingItemKey(record.sourceType, record.itemId)) ?? null,
+  }));
 }
 
 export async function updateItemCharacter(

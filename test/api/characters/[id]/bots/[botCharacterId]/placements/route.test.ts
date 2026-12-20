@@ -249,13 +249,24 @@ const prisma = {
   item: {
     findUnique: async (args: { where: { id: string } }) =>
       state.catalogue.get(args.where.id) ?? null,
+    findMany: async (args?: { where?: { id?: { in: string[] } } }) => {
+      const ids = args?.where?.id?.in;
+      const rows = [...state.catalogue.values()];
+      return ids ? rows.filter((row) => ids.includes(row.id)) : rows;
+    },
   },
   customItem: {
     findUnique: async () => null,
+    findMany: async () => [],
   },
   uniqueItem: {
     findUnique: async (args: { where: { id: string } }) =>
       state.unique.get(args.where.id) ?? null,
+    findMany: async (args?: { where?: { id?: { in: string[] } } }) => {
+      const ids = args?.where?.id?.in;
+      const rows = [...state.unique.values()];
+      return ids ? rows.filter((row) => ids.includes(row.id)) : rows;
+    },
   },
   bot: {
     findUnique: async (args: { where: { id: string } }) =>
