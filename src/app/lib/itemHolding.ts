@@ -84,6 +84,11 @@ export type InventoryLayoutRow<T> =
   | InventoryHoldingLayoutRow<T>
   | InventoryStackLayoutRow<T>;
 
+export type EquipPickerChoice<T> = {
+  holding: T;
+  label: string;
+};
+
 export type ItemHoldingCopy = {
   id: string | null;
   characterId: string;
@@ -110,7 +115,10 @@ function occupiesSlot(holding: {
   );
 }
 
-function nicknameKey(customName: string | null | undefined): string {
+/** Trimmed nickname, or empty when the holding has none. */
+export function itemHoldingNickname(
+  customName: string | null | undefined
+): string {
   return customName?.trim() ?? "";
 }
 
@@ -135,7 +143,7 @@ export function itemHoldingStackKey(
     holding.itemId,
     whereaboutsKey(holding.itemLocation),
     holding.status,
-    nicknameKey(holding.customName),
+    itemHoldingNickname(holding.customName),
   ].join("\0");
 }
 
@@ -192,7 +200,6 @@ function stackTotalWeightKg<T extends ItemHoldingLayoutMember>(
     (sum, holding) =>
       sum +
       getInventoryEntryCarriedWeight({
-        quantity: 1,
         equipSlots: holding.equipSlots ?? undefined,
         item: holding.item,
       }),
@@ -230,7 +237,7 @@ export function projectInventoryStackRows<T extends ItemHoldingLayoutMember>(
   }
   for (const [stackKey, bucket] of buckets) {
     const copies = [...bucket].sort((left, right) =>
-      compareHoldingIds(left.id, right.id)
+      compareItemHoldingIds(left.id, right.id)
     );
     if (copies.length === 1) {
       const only = copies[0];
@@ -250,6 +257,33 @@ export function projectInventoryStackRows<T extends ItemHoldingLayoutMember>(
   return rows.sort(compareLayoutRows);
 }
 
+/**
+ * Equip slot picker choices: one option per Stack, labelled with its count,
+ * and a single copy as its own option. Choosing a Stack equips its oldest copy.
+ */
+export function projectEquipPickerChoices<T extends ItemHoldingLayoutMember>(
+  holdings: readonly T[]
+): EquipPickerChoice<T>[] {
+  return projectInventoryStackRows(holdings).flatMap((row) => {
+    if (row.kind === "holding") {
+      return [
+        {
+          holding: row.holding,
+          label: getInventoryEntryDisplayName(row.holding),
+        },
+      ];
+    }
+    const oldest = row.holdings[0];
+    if (!oldest) return [];
+    return [
+      {
+        holding: oldest,
+        label: `${getInventoryEntryDisplayName(oldest)} (${row.holdingCount})`,
+      },
+    ];
+  });
+}
+
 /** Two holdings form one Stack only when identity matches and neither occupies a slot. */
 export function holdingsShareStack(
   left: ItemHoldingStackMember,
@@ -259,7 +293,8 @@ export function holdingsShareStack(
   return itemHoldingStackKey(left) === itemHoldingStackKey(right);
 }
 
-function compareHoldingIds(left: string, right: string): number {
+/** Oldest-first holding order: lexicographic id. */
+export function compareItemHoldingIds(left: string, right: string): number {
   if (left < right) return -1;
   if (left > right) return 1;
   return 0;
@@ -300,7 +335,7 @@ export function copiesForCount<T extends ItemHoldingStackMember>(args: {
   }
   const rest = stack
     .filter((holding) => holding.id !== opened.id)
-    .sort((left, right) => compareHoldingIds(left.id, right.id));
+    .sort((left, right) => compareItemHoldingIds(left.id, right.id));
   return [opened, ...rest].slice(0, args.count);
 }
 

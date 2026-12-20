@@ -2,91 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CharacterDetail, ItemCharacter } from "@/app/lib/types/character";
 import type { DamageRollWeaponOption } from "@/app/lib/damageRollWeaponOptions";
 import { getDamageRollWeaponOptions } from "@/app/lib/damageRollWeaponOptions";
-
-const baseAttributes = {
-  intelligence: { investigation: 1, memory: 1, deduction: 1 },
-  wisdom: { sense: 1, perception: 1, insight: 1 },
-  personality: { persuasion: 1, deception: 1, mentality: 1 },
-  strength: { athletics: 1, resilience: 1, bruteForce: 1 },
-  dexterity: { manual: 1, stealth: 1, agility: 1 },
-  constitution: {
-    resistanceInternal: 1,
-    resistanceExternal: 1,
-    stamina: 1,
-  },
-};
-
-function makeCharacter(
-  overrides: Partial<CharacterDetail> = {}
-): CharacterDetail {
-  return {
-    id: "char-1",
-    generalInformation: {
-      name: "Nova",
-      surname: "Voss",
-      age: 28,
-      religion: "ATHEIST",
-      profession: "Scout",
-      race: "HUMAN",
-      birthplace: "Orbit",
-      level: 1,
-      height: 170,
-      weight: 70,
-    },
-    health: {
-      innatePhysicalHealth: 6,
-      rolledPhysicalHealth: 10,
-      maxPhysicalHealth: 16,
-      currentPhysicalHealth: 16,
-      seriousPhysicalInjuries: 0,
-      innateMentalHealth: 6,
-      rolledMentalHealth: 10,
-      maxMentalHealth: 16,
-      currentMentalHealth: 16,
-      seriousTrauma: 0,
-      status: "ALIVE",
-    },
-    combatInformation: {
-      initiativeMod: 2,
-      speed: 12,
-      reactionsPerRound: 1,
-      reactionsRemaining: 1,
-      armourMod: 0,
-      armourMaxHP: 0,
-      armourCurrentHP: 0,
-      rangeAttackMod: 1,
-      meleeAttackMod: 1,
-      throwAttackMod: 1,
-      rangeDefenceMod: 1,
-      meleeDefenceMod: 1,
-    },
-    innateAttributes: baseAttributes,
-    learnedSkills: {
-      generalSkills: {
-        mechanics: 0,
-        software: 0,
-        generalKnowledge: 0,
-        history: 0,
-        driving: 0,
-        acrobatics: 0,
-        aim: 0,
-        melee: 0,
-        GRID: 0,
-        research: 0,
-        medicine: 0,
-        science: 0,
-        survival: 0,
-        streetwise: 0,
-        performance: 0,
-        manipulationNegotiation: 0,
-      },
-      specialSkills: [],
-    },
-    features: [],
-    inventory: [],
-    ...overrides,
-  };
-}
+import { makeCharacter } from "./characterDetailFixture";
 
 function weapon(args: {
   id: string;
@@ -184,7 +100,7 @@ describe("getDamageRollWeaponOptions", () => {
     ]);
   });
 
-  it("lists equipped weapons after Unarmed or Improvised weapon, once per hand and attack mode, in carried order", () => {
+  it("lists equipped weapons after Unarmed or Improvised weapon, once per copy and attack mode, in carried order", () => {
     const character = makeCharacter({
       inventory: [
         weapon({
@@ -211,10 +127,17 @@ describe("getDamageRollWeaponOptions", () => {
           damage: { numberOfDice: 1, diceType: 8, damageType: ["BULLET"] },
         }),
         weapon({
-          id: "axe",
+          id: "axe-1",
           name: "Axe",
           attackRoll: ["MELEE"],
-          equipSlots: ["HAND", "HAND"],
+          equipSlots: ["HAND"],
+          damage: { numberOfDice: 1, diceType: 10, damageType: ["BLADE"] },
+        }),
+        weapon({
+          id: "axe-2",
+          name: "Axe",
+          attackRoll: ["MELEE"],
+          equipSlots: ["HAND"],
           damage: { numberOfDice: 1, diceType: 10, damageType: ["BLADE"] },
         }),
         weapon({
@@ -282,23 +205,23 @@ describe("getDamageRollWeaponOptions", () => {
       ),
       row(
         "melee",
-        "Axe",
-        "Axe — Melee — 1d10, blade",
+        "Axe 1",
+        "Axe 1 — Melee — 1d10, blade",
         [{ numberOfDice: 1, diceType: 10 }],
         10
       ),
       row(
         "melee",
-        "Axe",
-        "Axe — Melee — 1d10, blade",
+        "Axe 2",
+        "Axe 2 — Melee — 1d10, blade",
         [{ numberOfDice: 1, diceType: 10 }],
         10
       ),
       improvised,
       row(
         "range",
-        "Pistol",
-        "Pistol — Range — 1d6, bullet",
+        "Pistol (2/6)",
+        "Pistol (2/6) — Range — 1d6, bullet",
         [{ numberOfDice: 1, diceType: 6 }],
         6
       ),
@@ -310,6 +233,51 @@ describe("getDamageRollWeaponOptions", () => {
         [{ numberOfDice: 2, diceType: 6 }],
         6
       ),
+    ]);
+  });
+
+  it("numbers equipped copies that share a label and shows each copy's charges", () => {
+    const character = makeCharacter({
+      inventory: [
+        weapon({
+          id: "gun-b",
+          name: "Siike Gun",
+          attackRoll: ["RANGE"],
+          equipSlots: ["HAND"],
+          maxUses: 6,
+          currentUses: 6,
+          damage: { numberOfDice: 2, diceType: 6, damageType: ["BULLET"] },
+        }),
+        weapon({
+          id: "gun-a",
+          name: "Siike Gun",
+          attackRoll: ["RANGE"],
+          equipSlots: ["HAND"],
+          maxUses: 6,
+          currentUses: 4,
+          damage: { numberOfDice: 2, diceType: 6, damageType: ["BULLET"] },
+        }),
+        weapon({
+          id: "gun-lucky",
+          name: "Siike Gun",
+          customName: "Lucky",
+          attackRoll: ["RANGE"],
+          equipSlots: ["HAND"],
+          maxUses: 6,
+          currentUses: 5,
+          damage: { numberOfDice: 2, diceType: 6, damageType: ["BULLET"] },
+        }),
+      ],
+    });
+
+    const range = getDamageRollWeaponOptions(character).filter(
+      (option) => option.attackMode === "range"
+    );
+    expect(range.map((option) => option.displayName)).toEqual([
+      "Improvised weapon",
+      "Siike Gun 2 (6/6)",
+      "Siike Gun 1 (4/6)",
+      "Lucky (5/6)",
     ]);
   });
 

@@ -11,13 +11,13 @@ import {
   getEquippedItemStatBonusDetails,
 } from "./equippedStatBonuses";
 import { getEquippedInstanceCount } from "./equipUtils";
+import { compareItemHoldingIds, itemHoldingNickname } from "./itemHolding";
 import { getCarriedInventory } from "./constants/inventory";
 import type { CharacterDetail } from "./types/character";
 
 type InventoryEntry = {
   id?: string | null;
   customName?: string | null;
-  quantity?: number | null;
   status?: ItemStatus;
   currentUses?: number | null;
   equipSlots?: string[] | null;
@@ -138,7 +138,55 @@ function formatWeaponDamage(
   return `${dice}, ${types}`;
 }
 
-/** Per-weapon attack modifier options (one per HAND weapon of that type). Used for display "+8 / +7" and attack roll modal with weapon labels. */
+type UnlabelledWeaponOption = AttackModifierOption & {
+  baseName: string;
+  nicknamed: boolean;
+  itemCharacterId: string;
+  currentUses: number;
+  maxUses: number | null;
+};
+
+function labelledWeaponOptions(
+  unlabelled: UnlabelledWeaponOption[]
+): AttackModifierOption[] {
+  const unNicknamedByLabel = new Map<string, UnlabelledWeaponOption[]>();
+  for (const option of unlabelled) {
+    if (option.nicknamed) continue;
+    const group = unNicknamedByLabel.get(option.baseName);
+    if (group) group.push(option);
+    else unNicknamedByLabel.set(option.baseName, [option]);
+  }
+  const holdingNumber = new Map<string, number>();
+  for (const group of unNicknamedByLabel.values()) {
+    if (group.length < 2) continue;
+    const ordered = [...group].sort((left, right) =>
+      compareItemHoldingIds(left.itemCharacterId, right.itemCharacterId)
+    );
+    ordered.forEach((option, index) => {
+      holdingNumber.set(option.itemCharacterId, index + 1);
+    });
+  }
+
+  return unlabelled.map((option) => {
+    const number = holdingNumber.get(option.itemCharacterId);
+    const numbered =
+      number != null ? `${option.baseName} ${number}` : option.baseName;
+    const charges =
+      option.maxUses != null
+        ? ` (${option.currentUses}/${option.maxUses})`
+        : "";
+    return {
+      mod: option.mod,
+      weaponName: `${numbered}${charges}`,
+      damageText: option.damageText,
+      numberOfDice: option.numberOfDice,
+      diceType: option.diceType,
+      itemCharacterId: option.itemCharacterId,
+    };
+  });
+}
+
+/** Per-weapon attack modifier options (one per equipped copy). Used for display "+8 / +7" and attack roll modal with weapon labels. */
 export function getAttackModifierArrays(character: CharacterDetail): {
   melee: AttackModifierOption[];
   range: AttackModifierOption[];
@@ -175,9 +223,9 @@ export function getAttackModifierArrays(character: CharacterDetail): {
     diceType: 4,
   };
 
-  const melee: AttackModifierOption[] = [unarmedMelee];
-  const range: AttackModifierOption[] = [improvisedRange];
-  const throwMods: AttackModifierOption[] = [unarmedThrow];
+  const meleeUnlabelled: UnlabelledWeaponOption[] = [];
+  const rangeUnlabelled: UnlabelledWeaponOption[] = [];
+  const throwUnlabelled: UnlabelledWeaponOption[] = [];
 
   if (!carried.length) {
     return {
@@ -190,8 +238,7 @@ export function getAttackModifierArrays(character: CharacterDetail): {
   for (const entry of carried) {
     if (!inventoryRowOperational(entry)) continue;
     const slots = entry.equipSlots ?? [];
-    const handCount = slots.filter((s) => s === "HAND").length;
-    if (handCount === 0 || !entry.item) continue;
+    if (!slots.includes("HAND") || !entry.item || entry.id == null) continue;
 
     const itemMaxUses = entry.item.maxUses ?? null;
     const currentUses = entry.currentUses ?? 0;
@@ -201,48 +248,50 @@ export function getAttackModifierArrays(character: CharacterDetail): {
     const meleeBonus = entry.item.attackMeleeBonus ?? 0;
     const rangeBonus = entry.item.attackRangeBonus ?? 0;
     const throwBonus = entry.item.attackThrowBonus ?? 0;
-    const weaponName = entry.customName ?? entry.item.name ?? "—";
+    const nickname = itemHoldingNickname(entry.customName);
+    const baseName = nickname.length > 0 ? nickname : (entry.item.name ?? "—");
     const dmg = entry.item.damage;
     const damageText = formatWeaponDamage(dmg);
     const numberOfDice = dmg?.numberOfDice ?? 1;
     const diceType = dmg?.diceType ?? 4;
-    const itemCharacterId = entry.id;
+    const unlabelledBase = {
+      damageText,
+      numberOfDice,
+      diceType,
+      itemCharacterId: entry.id,
+      baseName,
+      nicknamed: nickname.length > 0,
+      currentUses,
+      maxUses: itemMaxUses,
+    };
 
-    for (let i = 0; i < handCount; i++) {
-      if (roll.includes("MELEE"))
-        melee.push({
-          mod: baseMelee + meleeBonus,
-          weaponName,
-          damageText,
-          numberOfDice,
-          diceType,
-          itemCharacterId,
-        });
-      if (roll.includes("RANGE"))
-        range.push({
-          mod: baseRange + rangeBonus,
-          weaponName,
-          damageText,
-          numberOfDice,
-          diceType,
-          itemCharacterId,
-        });
-      if (roll.includes("THROW"))
-        throwMods.push({
-          mod: baseThrow + throwBonus,
-          weaponName,
-          damageText,
-          numberOfDice,
-          diceType,
-          itemCharacterId,
-        });
+    if (roll.includes("MELEE")) {
+      meleeUnlabelled.push({
+        ...unlabelledBase,
+        mod: baseMelee + meleeBonus,
+        weaponName: baseName,
+      });
+    }
+    if (roll.includes("RANGE")) {
+      rangeUnlabelled.push({
+        ...unlabelledBase,
+        mod: baseRange + rangeBonus,
+        weaponName: baseName,
+      });
+    }
+    if (roll.includes("THROW")) {
+      throwUnlabelled.push({
+        ...unlabelledBase,
+        mod: baseThrow + throwBonus,
+        weaponName: baseName,
+      });
     }
   }
 
   return {
-    melee,
-    range,
-    throw: throwMods,
+    melee: [unarmedMelee, ...labelledWeaponOptions(meleeUnlabelled)],
+    range: [improvisedRange, ...labelledWeaponOptions(rangeUnlabelled)],
+    throw: [unarmedThrow, ...labelledWeaponOptions(throwUnlabelled)],
   };
 }
 

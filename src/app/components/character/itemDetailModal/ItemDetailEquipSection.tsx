@@ -78,8 +78,7 @@ export function ItemDetailEquipSection({
         </Button>
       ) : (
         <p className="text-sm text-white/80">
-          No room in the relevant equip areas, or this stack is already fully
-          equipped.
+          No room in the relevant equip areas, or this copy is already equipped.
         </p>
       )}
     </div>
