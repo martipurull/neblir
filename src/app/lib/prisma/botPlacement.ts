@@ -145,22 +145,51 @@ function summaryFromRows(
   };
 }
 
-async function inventoryForCharacters(
-  characterIds: string[]
-): Promise<Map<string, HydratedRow[]>> {
+function groupHydratedRows(
+  characterIds: string[],
+  rows: HydratedRow[]
+): Map<string, HydratedRow[]> {
   const grouped = new Map<string, HydratedRow[]>();
   for (const id of characterIds) grouped.set(id, []);
-  if (characterIds.length === 0) return grouped;
-  const rows = await prisma.itemCharacter.findMany({
-    where: { characterId: { in: characterIds } },
-  });
-  const hydrated = (await hydrateItemCharacters(rows)) as HydratedRow[];
-  for (const row of hydrated) {
+  for (const row of rows) {
     const list = grouped.get(row.characterId) ?? [];
     list.push(row);
     grouped.set(row.characterId, list);
   }
   return grouped;
+}
+
+async function inventoryForCharacters(
+  characterIds: string[]
+): Promise<Map<string, HydratedRow[]>> {
+  if (characterIds.length === 0) {
+    return groupHydratedRows(characterIds, []);
+  }
+  const rows = await prisma.itemCharacter.findMany({
+    where: { characterId: { in: characterIds } },
+  });
+  const hydrated = (await hydrateItemCharacters(rows)) as HydratedRow[];
+  return groupHydratedRows(characterIds, hydrated);
+}
+
+export function placementsFromHydratedInventory(
+  holdings: Array<{ id: string; characterId: string }>,
+  rows: HydratedRow[]
+): Map<string, BotPlacementSummary> {
+  const result = new Map<string, BotPlacementSummary>();
+  for (const holding of holdings) {
+    result.set(holding.id, emptyPlacements());
+  }
+  if (holdings.length === 0) return result;
+  const characterIds = [
+    ...new Set(holdings.map((holding) => holding.characterId)),
+  ];
+  const inventory = groupHydratedRows(characterIds, rows);
+  for (const holding of holdings) {
+    const characterRows = inventory.get(holding.characterId) ?? [];
+    result.set(holding.id, summaryFromRows(holding.id, characterRows));
+  }
+  return result;
 }
 
 export async function placementsByHolding(
@@ -181,20 +210,15 @@ export async function placementsByHolding(
 export async function placementsForHoldings(
   holdings: Array<{ id: string; characterId: string }>
 ): Promise<Map<string, BotPlacementSummary>> {
-  const result = new Map<string, BotPlacementSummary>();
-  for (const holding of holdings) {
-    result.set(holding.id, emptyPlacements());
+  if (holdings.length === 0) {
+    return placementsFromHydratedInventory(holdings, []);
   }
-  if (holdings.length === 0) return result;
   const characterIds = [
     ...new Set(holdings.map((holding) => holding.characterId)),
   ];
   const inventory = await inventoryForCharacters(characterIds);
-  for (const holding of holdings) {
-    const rows = inventory.get(holding.characterId) ?? [];
-    result.set(holding.id, summaryFromRows(holding.id, rows));
-  }
-  return result;
+  const rows = [...inventory.values()].flat();
+  return placementsFromHydratedInventory(holdings, rows);
 }
 
 export async function botHoldingHasPlacements(

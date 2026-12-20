@@ -18,8 +18,15 @@ import {
 import { prisma } from "./client";
 import { resolveUniqueVehicle } from "./uniqueVehicle";
 import { getCustomVehicle, getVehicle } from "./vehicle";
-import { listCargoForVehicles } from "./vehicleCargo";
-import { listMountedItemsForVehicles } from "./vehicleMountedItem";
+import {
+  cargoByVehicleFromHydratedInventory,
+  listCargoForVehicles,
+} from "./vehicleCargo";
+import {
+  listMountedItemsForVehicles,
+  mountedItemsByVehicleFromHydratedInventory,
+} from "./vehicleMountedItem";
+import type { HydratedItemCharacter } from "./itemCharacter";
 import {
   getVehicleOccupantCount,
   hydrateVehiclePassengers,
@@ -300,17 +307,32 @@ export async function getCharacterVehicles(characterId: string) {
   return hydrateVehicleCharacters(records);
 }
 
-export async function hydrateVehicleCharacters(records: VehicleCharacterRow[]) {
+export async function hydrateVehicleCharacters(
+  records: VehicleCharacterRow[],
+  hydratedInventory?: HydratedItemCharacter[]
+) {
   if (records.length === 0) return [];
+  const vehicleIds = records.map((record) => record.id);
+  const vehicleOwners = records.map((record) => ({
+    id: record.id,
+    characterId: record.characterId,
+  }));
   const [mountedByVehicle, cargoByVehicle, ownerActiveVehicles] =
     await Promise.all([
-      listMountedItemsForVehicles(records.map((record) => record.id)),
-      listCargoForVehicles(
-        records.map((record) => ({
-          id: record.id,
-          characterId: record.characterId,
-        }))
-      ),
+      hydratedInventory
+        ? mountedItemsByVehicleFromHydratedInventory(
+            vehicleIds,
+            hydratedInventory
+          )
+        : listMountedItemsForVehicles(vehicleIds),
+      hydratedInventory
+        ? Promise.resolve(
+            cargoByVehicleFromHydratedInventory(
+              vehicleOwners,
+              hydratedInventory
+            )
+          )
+        : listCargoForVehicles(vehicleOwners),
       prisma.character.findMany({
         where: { id: { in: [...new Set(records.map((r) => r.characterId))] } },
         select: { id: true, activeVehicleCharacterId: true },

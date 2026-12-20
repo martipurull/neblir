@@ -169,8 +169,11 @@ export async function getCharacter(id: string) {
   const rawVehicles = character.vehicles ?? [];
   const rawBots = character.bots ?? [];
   const hydratedInventory = await hydrateItemCharacters(rawInventory);
-  let hydratedVehicles = await hydrateVehicleCharacters(rawVehicles);
-  const hydratedBots = await hydrateBotCharacters(rawBots);
+  let hydratedVehicles = await hydrateVehicleCharacters(
+    rawVehicles,
+    hydratedInventory
+  );
+  const hydratedBots = await hydrateBotCharacters(rawBots, hydratedInventory);
 
   const activeVehicleId = character.activeVehicleCharacterId;
   if (

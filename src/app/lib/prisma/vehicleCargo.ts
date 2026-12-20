@@ -2,13 +2,17 @@ import {
   BOT_ALREADY_ON_BOT_MESSAGE,
   carriedHoldingWrite,
   holdingPlaceWrite,
+  isItemInVehicleCargo,
   parseBotItemLocation,
   vehicleCargoItemLocation,
 } from "@/app/lib/constants/inventory";
 import { getInventoryEntryCarriedWeight } from "@/app/lib/carryWeightUtils";
 import type { VehicleCargoItem } from "@/app/lib/types/vehicle";
 import { prisma } from "./client";
-import { hydrateItemCharacters } from "./itemCharacter";
+import {
+  hydrateItemCharacters,
+  type HydratedItemCharacter,
+} from "./itemCharacter";
 import { findMountedItemByItemCharacterId } from "./vehicleMountedItem";
 import { VehicleDomainError } from "./vehicleDomainError";
 
@@ -19,9 +23,7 @@ export class VehicleCargoConflictError extends VehicleDomainError {
   }
 }
 
-function toCargoItem(
-  entry: Awaited<ReturnType<typeof hydrateItemCharacters>>[number]
-): VehicleCargoItem {
+function toCargoItem(entry: HydratedItemCharacter): VehicleCargoItem {
   const quantity = entry.quantity ?? 1;
   const unitWeight = entry.item?.weight ?? 0;
   return {
@@ -54,12 +56,38 @@ async function listCargoForVehicle(
     },
   });
   const hydrated = await hydrateItemCharacters(rows);
+  return cargoFromHydratedHoldings(hydrated);
+}
+
+function cargoFromHydratedHoldings(hydrated: HydratedItemCharacter[]): {
+  cargoItems: VehicleCargoItem[];
+  cargoWeightKg: number;
+} {
   const cargoItems = hydrated.map(toCargoItem);
   const cargoWeightKg = cargoItems.reduce(
     (sum, item) => sum + item.weightKg,
     0
   );
   return { cargoItems, cargoWeightKg };
+}
+
+export function cargoByVehicleFromHydratedInventory(
+  vehicles: Array<{ id: string; characterId: string }>,
+  hydratedInventory: HydratedItemCharacter[]
+): Map<string, { cargoItems: VehicleCargoItem[]; cargoWeightKg: number }> {
+  const result = new Map<
+    string,
+    { cargoItems: VehicleCargoItem[]; cargoWeightKg: number }
+  >();
+  for (const vehicle of vehicles) {
+    const cargoHoldings = hydratedInventory.filter(
+      (row) =>
+        row.characterId === vehicle.characterId &&
+        isItemInVehicleCargo(row, vehicle.id)
+    );
+    result.set(vehicle.id, cargoFromHydratedHoldings(cargoHoldings));
+  }
+  return result;
 }
 
 export async function listCargoForVehicles(

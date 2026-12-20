@@ -7,7 +7,10 @@ import {
   vehicleMountedItemLocation,
 } from "@/app/lib/constants/inventory";
 import { prisma } from "./client";
-import { hydrateItemCharacters } from "./itemCharacter";
+import {
+  hydrateItemCharacters,
+  type HydratedItemCharacter,
+} from "./itemCharacter";
 import { VehicleDomainError } from "./vehicleDomainError";
 
 type VehicleMountedItemRow = {
@@ -25,17 +28,11 @@ export class VehicleMountedItemConflictError extends VehicleDomainError {
   }
 }
 
-async function hydrateMountedItemRows(
-  rows: VehicleMountedItemRow[]
-): Promise<VehicleMountedItem[]> {
-  if (rows.length === 0) return [];
-
-  const itemRecords = await prisma.itemCharacter.findMany({
-    where: { id: { in: rows.map((row) => row.itemCharacterId) } },
-  });
-  const hydratedItems = await hydrateItemCharacters(itemRecords);
+function presentMountedItemRows(
+  rows: VehicleMountedItemRow[],
+  hydratedItems: HydratedItemCharacter[]
+): VehicleMountedItem[] {
   const byId = new Map(hydratedItems.map((item) => [item.id, item]));
-
   return rows.map((row) => {
     const itemCharacter = byId.get(row.itemCharacterId) ?? null;
     return {
@@ -62,6 +59,41 @@ async function hydrateMountedItemRows(
         : null,
     };
   });
+}
+
+async function hydrateMountedItemRows(
+  rows: VehicleMountedItemRow[]
+): Promise<VehicleMountedItem[]> {
+  if (rows.length === 0) return [];
+
+  const itemRecords = await prisma.itemCharacter.findMany({
+    where: { id: { in: rows.map((row) => row.itemCharacterId) } },
+  });
+  const hydratedItems = await hydrateItemCharacters(itemRecords);
+  return presentMountedItemRows(rows, hydratedItems);
+}
+
+export async function mountedItemsByVehicleFromHydratedInventory(
+  vehicleCharacterIds: string[],
+  hydratedInventory: HydratedItemCharacter[]
+): Promise<Map<string, VehicleMountedItem[]>> {
+  const result = new Map<string, VehicleMountedItem[]>();
+  for (const id of vehicleCharacterIds) {
+    result.set(id, []);
+  }
+  if (vehicleCharacterIds.length === 0) return result;
+
+  const rows = await prisma.vehicleMountedItem.findMany({
+    where: { vehicleCharacterId: { in: vehicleCharacterIds } },
+    orderBy: { createdAt: "asc" },
+  });
+  const presented = presentMountedItemRows(rows, hydratedInventory);
+  for (const item of presented) {
+    const list = result.get(item.vehicleCharacterId) ?? [];
+    list.push(item);
+    result.set(item.vehicleCharacterId, list);
+  }
+  return result;
 }
 
 export async function listMountedItemsForVehicle(

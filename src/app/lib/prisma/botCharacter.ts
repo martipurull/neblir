@@ -18,7 +18,11 @@ import {
   getResolvedUniqueBotsByIds,
   resolveUniqueBotTemplate,
 } from "./uniqueBot";
-import { placementsForHoldings } from "./botPlacement";
+import {
+  placementsForHoldings,
+  placementsFromHydratedInventory,
+} from "./botPlacement";
+import type { HydratedItemCharacter } from "./itemCharacter";
 import { prisma } from "./client";
 
 export class BotCharacterConflictError extends Error {
@@ -207,7 +211,8 @@ function templateView(
 }
 
 export async function hydrateBotCharacters(
-  records: BotHoldingRow[]
+  records: BotHoldingRow[],
+  hydratedInventory?: HydratedItemCharacter[]
 ): Promise<BotHolding[]> {
   if (records.length === 0) return [];
   const officialIds = [
@@ -241,7 +246,9 @@ export async function hydrateBotCharacters(
   const officialById = new Map(official.map((bot) => [bot.id, bot]));
   const customById = new Map(custom.map((bot) => [bot.id, templateView(bot)]));
   const uniqueById = new Map(unique.map((bot) => [bot.id, bot]));
-  const placements = await placementsForHoldings(records);
+  const placements = hydratedInventory
+    ? placementsFromHydratedInventory(records, hydratedInventory)
+    : await placementsForHoldings(records);
   return records.map((record) => {
     const source = botHoldingSource(record);
     const template =

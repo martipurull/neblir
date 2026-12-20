@@ -286,6 +286,10 @@ export async function hydrateItemCharacters(records: ItemCharacter[]) {
   }));
 }
 
+export type HydratedItemCharacter = Awaited<
+  ReturnType<typeof hydrateItemCharacters>
+>[number];
+
 export async function updateItemCharacter(
   id: string,
   data: Prisma.ItemCharacterUpdateInput
