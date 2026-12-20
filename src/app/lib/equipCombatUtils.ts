@@ -138,19 +138,19 @@ function formatWeaponDamage(
   return `${dice}, ${types}`;
 }
 
-type PendingWeaponOption = AttackModifierOption & {
+type UnlabelledWeaponOption = AttackModifierOption & {
   baseName: string;
   nicknamed: boolean;
-  holdingId: string;
+  itemCharacterId: string;
   currentUses: number;
   maxUses: number | null;
 };
 
 function labelledWeaponOptions(
-  pending: PendingWeaponOption[]
+  unlabelled: UnlabelledWeaponOption[]
 ): AttackModifierOption[] {
-  const unNicknamedByLabel = new Map<string, PendingWeaponOption[]>();
-  for (const option of pending) {
+  const unNicknamedByLabel = new Map<string, UnlabelledWeaponOption[]>();
+  for (const option of unlabelled) {
     if (option.nicknamed) continue;
     const group = unNicknamedByLabel.get(option.baseName);
     if (group) group.push(option);
@@ -160,15 +160,15 @@ function labelledWeaponOptions(
   for (const group of unNicknamedByLabel.values()) {
     if (group.length < 2) continue;
     const ordered = [...group].sort((left, right) =>
-      compareItemHoldingIds(left.holdingId, right.holdingId)
+      compareItemHoldingIds(left.itemCharacterId, right.itemCharacterId)
     );
     ordered.forEach((option, index) => {
-      holdingNumber.set(option.holdingId, index + 1);
+      holdingNumber.set(option.itemCharacterId, index + 1);
     });
   }
 
-  return pending.map((option) => {
-    const number = holdingNumber.get(option.holdingId);
+  return unlabelled.map((option) => {
+    const number = holdingNumber.get(option.itemCharacterId);
     const numbered =
       number != null ? `${option.baseName} ${number}` : option.baseName;
     const charges =
@@ -223,9 +223,9 @@ export function getAttackModifierArrays(character: CharacterDetail): {
     diceType: 4,
   };
 
-  const meleePending: PendingWeaponOption[] = [];
-  const rangePending: PendingWeaponOption[] = [];
-  const throwPending: PendingWeaponOption[] = [];
+  const meleeUnlabelled: UnlabelledWeaponOption[] = [];
+  const rangeUnlabelled: UnlabelledWeaponOption[] = [];
+  const throwUnlabelled: UnlabelledWeaponOption[] = [];
 
   if (!carried.length) {
     return {
@@ -254,35 +254,34 @@ export function getAttackModifierArrays(character: CharacterDetail): {
     const damageText = formatWeaponDamage(dmg);
     const numberOfDice = dmg?.numberOfDice ?? 1;
     const diceType = dmg?.diceType ?? 4;
-    const pendingBase = {
+    const unlabelledBase = {
       damageText,
       numberOfDice,
       diceType,
       itemCharacterId: entry.id,
       baseName,
       nicknamed: nickname.length > 0,
-      holdingId: entry.id,
       currentUses,
       maxUses: itemMaxUses,
     };
 
     if (roll.includes("MELEE")) {
-      meleePending.push({
-        ...pendingBase,
+      meleeUnlabelled.push({
+        ...unlabelledBase,
         mod: baseMelee + meleeBonus,
         weaponName: baseName,
       });
     }
     if (roll.includes("RANGE")) {
-      rangePending.push({
-        ...pendingBase,
+      rangeUnlabelled.push({
+        ...unlabelledBase,
         mod: baseRange + rangeBonus,
         weaponName: baseName,
       });
     }
     if (roll.includes("THROW")) {
-      throwPending.push({
-        ...pendingBase,
+      throwUnlabelled.push({
+        ...unlabelledBase,
         mod: baseThrow + throwBonus,
         weaponName: baseName,
       });
@@ -290,9 +289,9 @@ export function getAttackModifierArrays(character: CharacterDetail): {
   }
 
   return {
-    melee: [unarmedMelee, ...labelledWeaponOptions(meleePending)],
-    range: [improvisedRange, ...labelledWeaponOptions(rangePending)],
-    throw: [unarmedThrow, ...labelledWeaponOptions(throwPending)],
+    melee: [unarmedMelee, ...labelledWeaponOptions(meleeUnlabelled)],
+    range: [improvisedRange, ...labelledWeaponOptions(rangeUnlabelled)],
+    throw: [unarmedThrow, ...labelledWeaponOptions(throwUnlabelled)],
   };
 }
 

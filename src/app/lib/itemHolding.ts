@@ -87,7 +87,6 @@ export type InventoryLayoutRow<T> =
 export type EquipPickerChoice<T> = {
   holding: T;
   label: string;
-  count: number;
 };
 
 export type ItemHoldingCopy = {
@@ -271,7 +270,6 @@ export function projectEquipPickerChoices<T extends ItemHoldingLayoutMember>(
         {
           holding: row.holding,
           label: getInventoryEntryDisplayName(row.holding),
-          count: 1,
         },
       ];
     }
@@ -281,7 +279,6 @@ export function projectEquipPickerChoices<T extends ItemHoldingLayoutMember>(
       {
         holding: oldest,
         label: `${getInventoryEntryDisplayName(oldest)} (${row.holdingCount})`,
-        count: row.holdingCount,
       },
     ];
   });

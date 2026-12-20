@@ -580,7 +580,6 @@ describe("projectEquipPickerChoices", () => {
       {
         holding: layoutHolding({ id: "a" }),
         label: "Grenade (3)",
-        count: 3,
       },
     ]);
   });
@@ -601,7 +600,6 @@ describe("projectEquipPickerChoices", () => {
           item: { name: "Pistol", weight: 1, equipSlotTypes: ["HAND"] },
         }),
         label: "Pistol",
-        count: 1,
       },
     ]);
   });

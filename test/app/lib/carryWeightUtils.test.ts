@@ -17,17 +17,12 @@ describe("getInventoryEntryCarriedWeight", () => {
   });
 
   it("counts one copy even when a leftover quantity field is present", () => {
-    expect(
-      getInventoryEntryCarriedWeight({
-        quantity: 3,
-        equipSlots: [],
-        item: { weight: 4, equipSlotTypes: ["HEAD"] },
-      } as {
-        quantity: number;
-        equipSlots: string[];
-        item: { weight: number; equipSlotTypes: string[] };
-      })
-    ).toBe(4);
+    const holding = {
+      quantity: 3,
+      equipSlots: [] as string[],
+      item: { weight: 4, equipSlotTypes: ["HEAD"] },
+    };
+    expect(getInventoryEntryCarriedWeight(holding)).toBe(4);
   });
 
   it("halves one copy's weight when that copy is worn on a relief slot", () => {
