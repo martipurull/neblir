@@ -7,30 +7,41 @@ import {
 } from "@/app/lib/carryWeightUtils";
 
 describe("getInventoryEntryCarriedWeight", () => {
-  it("uses full weight when not worn on relief slots", () => {
+  it("uses one copy's full weight when that copy is not worn on relief slots", () => {
     expect(
       getInventoryEntryCarriedWeight({
-        quantity: 2,
         equipSlots: [],
         item: { weight: 4, equipSlotTypes: ["HEAD"] },
       })
-    ).toBe(8);
+    ).toBe(4);
   });
 
-  it("halves weight for worn head gear only for equipped copies", () => {
+  it("counts one copy even when a leftover quantity field is present", () => {
     expect(
       getInventoryEntryCarriedWeight({
         quantity: 3,
+        equipSlots: [],
+        item: { weight: 4, equipSlotTypes: ["HEAD"] },
+      } as {
+        quantity: number;
+        equipSlots: string[];
+        item: { weight: number; equipSlotTypes: string[] };
+      })
+    ).toBe(4);
+  });
+
+  it("halves one copy's weight when that copy is worn on a relief slot", () => {
+    expect(
+      getInventoryEntryCarriedWeight({
         equipSlots: ["HEAD"],
         item: { weight: 2, equipSlotTypes: ["HEAD"] },
       })
-    ).toBe(2 * WORN_GEAR_CARRY_WEIGHT_FACTOR + 2 * 2);
+    ).toBe(2 * WORN_GEAR_CARRY_WEIGHT_FACTOR);
   });
 
   it("halves grade-3 body armour with one BODY equip tag", () => {
     expect(
       getInventoryEntryCarriedWeight({
-        quantity: 1,
         equipSlots: ["BODY"],
         item: { weight: 10, equipSlotTypes: ["BODY"] },
       })
@@ -39,23 +50,61 @@ describe("getInventoryEntryCarriedWeight", () => {
 });
 
 describe("getCarriedWeight", () => {
-  it("sums carried entries with worn-gear relief", () => {
+  it("sums each copy's weight, with worn-gear half weight per equipped copy", () => {
     const total = getCarriedWeight([
       {
         itemLocation: "carried",
-        quantity: 1,
-        equipSlots: ["HEAD"],
+        equipSlots: [],
         item: { weight: 4, equipSlotTypes: ["HEAD"] },
       },
       {
         itemLocation: "carried",
-        quantity: 1,
+        equipSlots: [],
+        item: { weight: 4, equipSlotTypes: ["HEAD"] },
+      },
+      {
+        itemLocation: "carried",
+        equipSlots: ["HEAD"],
+        item: { weight: 2, equipSlotTypes: ["HEAD"] },
+      },
+      {
+        itemLocation: "carried",
+        equipSlots: [],
+        item: { weight: 2, equipSlotTypes: ["HEAD"] },
+      },
+      {
+        itemLocation: "carried",
+        equipSlots: [],
+        item: { weight: 2, equipSlotTypes: ["HEAD"] },
+      },
+      {
+        itemLocation: "carried",
         equipSlots: ["HAND"],
         item: { weight: 3, equipSlotTypes: ["HAND"] },
       },
       {
         itemLocation: "locker",
-        quantity: 1,
+        equipSlots: [],
+        item: { weight: 100 },
+      },
+    ]);
+    expect(total).toBe(4 + 4 + 2 * WORN_GEAR_CARRY_WEIGHT_FACTOR + 2 + 2 + 3);
+  });
+
+  it("sums carried entries with worn-gear relief", () => {
+    const total = getCarriedWeight([
+      {
+        itemLocation: "carried",
+        equipSlots: ["HEAD"],
+        item: { weight: 4, equipSlotTypes: ["HEAD"] },
+      },
+      {
+        itemLocation: "carried",
+        equipSlots: ["HAND"],
+        item: { weight: 3, equipSlotTypes: ["HAND"] },
+      },
+      {
+        itemLocation: "locker",
         equipSlots: [],
         item: { weight: 100 },
       },
@@ -69,8 +118,23 @@ describe("getWornGearCarryWeightSavings", () => {
     const inventory = [
       {
         itemLocation: "carried",
-        quantity: 1,
         equipSlots: ["BODY"],
+        item: { weight: 10, equipSlotTypes: ["BODY"] },
+      },
+    ];
+    expect(getWornGearCarryWeightSavings(inventory)).toBe(5);
+  });
+
+  it("counts savings per worn copy", () => {
+    const inventory = [
+      {
+        itemLocation: "carried",
+        equipSlots: ["BODY"],
+        item: { weight: 10, equipSlotTypes: ["BODY"] },
+      },
+      {
+        itemLocation: "carried",
+        equipSlots: [],
         item: { weight: 10, equipSlotTypes: ["BODY"] },
       },
     ];

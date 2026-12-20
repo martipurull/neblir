@@ -184,7 +184,7 @@ describe("getDamageRollWeaponOptions", () => {
     ]);
   });
 
-  it("lists equipped weapons after Unarmed or Improvised weapon, once per hand and attack mode, in carried order", () => {
+  it("lists equipped weapons after Unarmed or Improvised weapon, once per copy and attack mode, in carried order", () => {
     const character = makeCharacter({
       inventory: [
         weapon({
@@ -211,10 +211,17 @@ describe("getDamageRollWeaponOptions", () => {
           damage: { numberOfDice: 1, diceType: 8, damageType: ["BULLET"] },
         }),
         weapon({
-          id: "axe",
+          id: "axe-1",
           name: "Axe",
           attackRoll: ["MELEE"],
-          equipSlots: ["HAND", "HAND"],
+          equipSlots: ["HAND"],
+          damage: { numberOfDice: 1, diceType: 10, damageType: ["BLADE"] },
+        }),
+        weapon({
+          id: "axe-2",
+          name: "Axe",
+          attackRoll: ["MELEE"],
+          equipSlots: ["HAND"],
           damage: { numberOfDice: 1, diceType: 10, damageType: ["BLADE"] },
         }),
         weapon({
@@ -282,23 +289,23 @@ describe("getDamageRollWeaponOptions", () => {
       ),
       row(
         "melee",
-        "Axe",
-        "Axe — Melee — 1d10, blade",
+        "Axe 1",
+        "Axe 1 — Melee — 1d10, blade",
         [{ numberOfDice: 1, diceType: 10 }],
         10
       ),
       row(
         "melee",
-        "Axe",
-        "Axe — Melee — 1d10, blade",
+        "Axe 2",
+        "Axe 2 — Melee — 1d10, blade",
         [{ numberOfDice: 1, diceType: 10 }],
         10
       ),
       improvised,
       row(
         "range",
-        "Pistol",
-        "Pistol — Range — 1d6, bullet",
+        "Pistol (2/6)",
+        "Pistol (2/6) — Range — 1d6, bullet",
         [{ numberOfDice: 1, diceType: 6 }],
         6
       ),
@@ -310,6 +317,51 @@ describe("getDamageRollWeaponOptions", () => {
         [{ numberOfDice: 2, diceType: 6 }],
         6
       ),
+    ]);
+  });
+
+  it("numbers equipped copies that share a label and shows each copy's charges", () => {
+    const character = makeCharacter({
+      inventory: [
+        weapon({
+          id: "gun-b",
+          name: "Siike Gun",
+          attackRoll: ["RANGE"],
+          equipSlots: ["HAND"],
+          maxUses: 6,
+          currentUses: 6,
+          damage: { numberOfDice: 2, diceType: 6, damageType: ["BULLET"] },
+        }),
+        weapon({
+          id: "gun-a",
+          name: "Siike Gun",
+          attackRoll: ["RANGE"],
+          equipSlots: ["HAND"],
+          maxUses: 6,
+          currentUses: 4,
+          damage: { numberOfDice: 2, diceType: 6, damageType: ["BULLET"] },
+        }),
+        weapon({
+          id: "gun-lucky",
+          name: "Siike Gun",
+          customName: "Lucky",
+          attackRoll: ["RANGE"],
+          equipSlots: ["HAND"],
+          maxUses: 6,
+          currentUses: 5,
+          damage: { numberOfDice: 2, diceType: 6, damageType: ["BULLET"] },
+        }),
+      ],
+    });
+
+    const range = getDamageRollWeaponOptions(character).filter(
+      (option) => option.attackMode === "range"
+    );
+    expect(range.map((option) => option.displayName)).toEqual([
+      "Improvised weapon",
+      "Siike Gun 2 (6/6)",
+      "Siike Gun 1 (4/6)",
+      "Lucky (5/6)",
     ]);
   });
 

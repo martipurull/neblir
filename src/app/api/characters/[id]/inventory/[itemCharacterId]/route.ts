@@ -210,11 +210,8 @@ export const PATCH = auth(async (request: AuthNextRequest, { params }) => {
         equipSlots,
         equipSlotTypes
       );
-      if (instancesEquipped >= entry.quantity) {
-        return errorResponse(
-          "All copies of this item are already equipped",
-          400
-        );
+      if (instancesEquipped >= 1) {
+        return errorResponse("This copy is already equipped", 400);
       }
 
       const typesList = equipSlotTypes?.filter(Boolean) ?? [];

@@ -5,6 +5,7 @@ import {
   makeParams,
   makeUnauthedRequest,
 } from "../../../../helpers";
+import type * as EquipCombatUtilsModule from "@/app/lib/equipCombatUtils";
 
 const deleteItemCharacterMock = vi.fn();
 const getCharacterInventoryMock = vi.fn();
@@ -62,9 +63,13 @@ vi.mock("@/app/lib/prisma/client", () => ({
   },
 }));
 
-vi.mock("@/app/lib/equipCombatUtils", () => ({
-  computeCombatInfoUpdateForCharacter: () => ({}),
-}));
+vi.mock("@/app/lib/equipCombatUtils", async (importOriginal) => {
+  const actual = await importOriginal<typeof EquipCombatUtilsModule>();
+  return {
+    ...actual,
+    computeCombatInfoUpdateForCharacter: () => ({}),
+  };
+});
 
 describe("/api/characters/[id]/inventory/[itemCharacterId] DELETE", () => {
   beforeEach(() => {
@@ -326,6 +331,7 @@ describe("/api/characters/[id]/inventory/[itemCharacterId] PATCH", () => {
     characterBelongsToUserMock.mockResolvedValue(true);
     vehicleMountedItemDeleteManyMock.mockResolvedValue({ count: 0 });
     itemCharacterUpdateMock.mockResolvedValue({});
+    updateItemCharacterMock.mockResolvedValue({});
     getCharacterInventoryMock.mockReset();
     const row = {
       id: "ic-1",
@@ -553,6 +559,42 @@ describe("/api/characters/[id]/inventory/[itemCharacterId] PATCH", () => {
       "That name is reserved for items in or on a vehicle. Use the vehicle's cargo or mount controls, or choose a place name."
     );
     expectLocationUnchanged();
+  });
+
+  it("equips one copy into a full set of that item's slot types", async () => {
+    mockHolding({
+      status: "FUNCTIONAL",
+      item: {
+        equippable: true,
+        equipSlotTypes: ["BODY", "HEAD"],
+        equipSlotCost: 1,
+      },
+    });
+    const response = await patchInventory({ action: "equip" });
+    expect(response.status).toBe(200);
+    expect(updateItemCharacterMock).toHaveBeenCalledWith("ic-1", {
+      equipSlots: ["BODY", "HEAD"],
+      isEquipped: true,
+    });
+  });
+
+  it("refuses to equip a copy that is already equipped", async () => {
+    mockHolding({
+      status: "FUNCTIONAL",
+      equipSlots: ["HAND"],
+      isEquipped: true,
+      item: {
+        equippable: true,
+        equipSlotTypes: ["HAND"],
+        equipSlotCost: 1,
+      },
+    });
+    const response = await patchInventory({ action: "equip" });
+    expect(response.status).toBe(400);
+    expect((await response.json()).message).toBe(
+      "This copy is already equipped"
+    );
+    expect(updateItemCharacterMock).not.toHaveBeenCalled();
   });
 
   it("does not leave the item when the caller is not signed in", async () => {

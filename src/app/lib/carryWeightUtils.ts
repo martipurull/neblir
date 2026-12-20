@@ -35,7 +35,6 @@ export function maxCarryWeightWithBackpackBonus(
 
 type InventoryEntry = {
   itemLocation?: string | null;
-  quantity?: number;
   equipSlots?: string[];
   item?: {
     weight?: number | null;
@@ -44,23 +43,17 @@ type InventoryEntry = {
   } | null;
 };
 
-/** Effective carried kg for one inventory row (worn body/head/foot gear at half weight). */
+/** Effective carried kg for one holding: one copy, halved when worn on body, head, or feet. */
 export function getInventoryEntryCarriedWeight(entry: InventoryEntry): number {
   const unitWeight = entry.item?.weight ?? 0;
   if (unitWeight <= 0) return 0;
 
-  const quantity = entry.quantity ?? 1;
-  const wornCount = Math.min(
-    quantity,
+  const worn =
     getWearReliefEquippedInstanceCount(
       entry.equipSlots,
       entry.item?.equipSlotTypes
-    )
-  );
-  const fullWeightCount = quantity - wornCount;
-  return (
-    unitWeight * (wornCount * WORN_GEAR_CARRY_WEIGHT_FACTOR + fullWeightCount)
-  );
+    ) > 0;
+  return worn ? unitWeight * WORN_GEAR_CARRY_WEIGHT_FACTOR : unitWeight;
 }
 
 /**
@@ -116,7 +109,7 @@ export function getWornGearCarryWeightSavings(
   let gross = 0;
   let net = 0;
   for (const entry of carried) {
-    gross += (entry.item?.weight ?? 0) * (entry.quantity ?? 1);
+    gross += entry.item?.weight ?? 0;
     net += getInventoryEntryCarriedWeight(entry);
   }
   return Math.max(0, gross - net);

@@ -147,10 +147,9 @@ export function pickFirstFlexibleEquipSlot(
   return null;
 }
 
-/** Whether one more auto-equip (all required slots) is allowed for this stack. */
+/** Whether this copy can auto-equip one full set of its slot types. */
 export function entryCanAutoEquip(
   entry: CarriedEntryForCapacity & {
-    quantity?: number | null;
     item?: {
       equippable?: boolean | null;
       equipSlotTypes?: string[] | null;
@@ -163,9 +162,8 @@ export function entryCanAutoEquip(
   }
   if (!entry.id) return false;
   if (entry.item?.equippable !== true) return false;
-  const quantity = entry.quantity ?? 0;
   const types = entry.item?.equipSlotTypes;
-  if (getEquippedInstanceCount(entry.equipSlots, types) >= quantity) {
+  if (getEquippedInstanceCount(entry.equipSlots, types) >= 1) {
     return false;
   }
   const typesList = types?.filter(Boolean) ?? [];

@@ -10,6 +10,7 @@ import {
   holdingsShareStack,
   ItemHoldingCountError,
   itemHoldingStackKey,
+  projectEquipPickerChoices,
   projectInventoryStackRows,
   readInventoryStackOpen,
   writeInventoryStackOpen,
@@ -565,6 +566,44 @@ describe("projectInventoryStackRows", () => {
       }),
     ]);
     expect(installed.map((row) => row.kind)).toEqual(["holding", "holding"]);
+  });
+});
+
+describe("projectEquipPickerChoices", () => {
+  it("shows one option per Stack labelled with its count and equips the oldest copy", () => {
+    const choices = projectEquipPickerChoices([
+      layoutHolding({ id: "c" }),
+      layoutHolding({ id: "a" }),
+      layoutHolding({ id: "b" }),
+    ]);
+    expect(choices).toEqual([
+      {
+        holding: layoutHolding({ id: "a" }),
+        label: "Grenade (3)",
+        count: 3,
+      },
+    ]);
+  });
+
+  it("shows a single copy as its own option", () => {
+    const choices = projectEquipPickerChoices([
+      layoutHolding({
+        id: "solo",
+        itemId: "pistol",
+        item: { name: "Pistol", weight: 1, equipSlotTypes: ["HAND"] },
+      }),
+    ]);
+    expect(choices).toEqual([
+      {
+        holding: layoutHolding({
+          id: "solo",
+          itemId: "pistol",
+          item: { name: "Pistol", weight: 1, equipSlotTypes: ["HAND"] },
+        }),
+        label: "Pistol",
+        count: 1,
+      },
+    ]);
   });
 });
 
