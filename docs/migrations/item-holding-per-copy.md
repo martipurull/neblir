@@ -49,7 +49,7 @@ The script reads the database name from `MONGODB_URI` and refuses to run unless 
 
 - Use Node 22.12+, and install dependencies with `npm ci` on the branch that contains the script.
 - Have `mongodump` and `mongorestore` (MongoDB Database Tools) installed.
-- Confirm which database `MONGODB_URI` points at: `mongosh "$MONGODB_URI" --eval 'db.getName()'`.
+- Export `MONGODB_URI` in the shell used for the run. Confirm which database it points at: `mongosh "$MONGODB_URI" --eval 'db.getName()'`.
 - Save dumps and reports outside the repository. They contain user data. Delete them once the release has settled.
 
 ## 1. Local rehearsal
@@ -57,7 +57,7 @@ The script reads the database name from `MONGODB_URI` and refuses to run unless 
 1. Start a local MongoDB as a replica set, which Prisma needs for transactions. For example: `docker run -d --name neblir-mongo -p 27017:27017 mongo:7 --replSet rs0`, then `docker exec neblir-mongo mongosh --eval 'rs.initiate()'`.
 2. Dump production, read only: `mongodump --uri "<production MONGODB_URI>" --out ~/neblir-dumps/prod-<date>`.
 3. Restore it under a local database name: `mongorestore --uri "mongodb://localhost:27017/?replicaSet=rs0" --nsFrom '<prod db>.*' --nsTo 'neblir-rehearsal.*' ~/neblir-dumps/prod-<date>`.
-4. In a shell used only for this, set `MONGODB_URI=mongodb://localhost:27017/neblir-rehearsal?replicaSet=rs0` and `CATALOGUE_ENVIRONMENT=local`.
+4. In a shell used only for this, export `MONGODB_URI=mongodb://localhost:27017/neblir-rehearsal?replicaSet=rs0` and `CATALOGUE_ENVIRONMENT=local`. Prisma and the script load `.env`, which must not override that export. Confirm with `mongosh "$MONGODB_URI" --eval 'db.getName()'`.
 5. On the new-release branch, run `npm run prisma:push`. This drops the unique index on character, source, and item, and adds the non-unique one.
 6. Dry run: `npm run prisma:migrate:item-holding-per-copy -- --expect-db=neblir-rehearsal --report=~/neblir-dumps/rehearsal-dry.json`. Read the report. Check a few charge splits and slot assignments by hand against the stacks they came from.
 7. Apply: `... -- --expect-db=neblir-rehearsal --apply --report=~/neblir-dumps/rehearsal-apply.json`. The invariant check must pass.
