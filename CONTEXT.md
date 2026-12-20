@@ -190,9 +190,13 @@ _Avoid_: money
 
 ### Inventory and vehicles
 
-**Stack quantity**:
-How many of an item a character holds in one inventory entry. Adjustable in place; quantity 0 means the entry is gone.
-_Avoid_: remove (when meaning partial discard), uses (item charge/ammo-of-a-different-kind)
+**Item holding**:
+One copy of one item held by one character. Its whereabouts, charges, status, nickname, and the slots it occupies belong to that copy alone. How many of an item a character has is how many holdings there are.
+_Avoid_: stack quantity, inventory entry (when meaning several copies), quantity (as a stored count)
+
+**Stack**:
+Several identical item holdings in one whereabouts, shown as one row that opens to list them. Identical means the same item, status, and nickname, with none occupying a slot; charges may differ. A Stash's whereabouts is its fold. Display only; not stored.
+_Avoid_: drawer (that is a Stash on Stored), pile, group, quantity
 
 **Stash**:
 A name on one game where characters leave items they are not carrying while that game is active. The game shares that name until no item left in that game remains there, a rename updates that game only, spellings that differ only by case, spacing, punctuation, or a possessive 's are the same stash, shown under the first spelling saved, and one left with no active game is that character's alone.
@@ -219,7 +223,7 @@ A game-scoped template the GM creates and edits from the Game master page. Chang
 _Avoid_: unique item, unique vehicle, official item, official vehicle
 
 **Unique item / unique vehicle**:
-A user-owned instance with its own stats and image, created by a GM or player from a template or standalone. Editing it does not change other holdings.
+A user-owned instance with its own stats and image, created by a GM or player from a template or standalone. Editing it does not change other holdings. A unique item has at most one item holding.
 _Avoid_: custom item, custom vehicle (those are game-scoped templates)
 
 **Custom map**:
