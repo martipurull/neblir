@@ -1,3 +1,5 @@
+import { prismaWhereMatches } from "./helpers";
+
 type ItemSourceType = "GLOBAL_ITEM" | "CUSTOM_ITEM" | "UNIQUE_ITEM";
 
 export type StoredItemHolding = {
@@ -30,14 +32,10 @@ type StoredUniqueItem = {
   holdingClaimedAt?: Date | null;
 };
 
-type HoldingCreate = Partial<Omit<StoredItemHolding, "id">> &
+type HoldingCreate = Partial<StoredItemHolding> &
   Pick<StoredItemHolding, "characterId" | "sourceType" | "itemId">;
 
-function matches(row: object, where: Record<string, unknown> = {}): boolean {
-  return Object.entries(where).every(
-    ([key, expected]) => (row as Record<string, unknown>)[key] === expected
-  );
-}
+type ItemLink = { itemCharacterId: string };
 
 /**
  * In-memory item holdings and item templates behind `prisma`, for route
@@ -49,13 +47,15 @@ export function createItemHoldingStore() {
     items: new Map<string, StoredTemplate>(),
     customItems: new Map<string, StoredCustomItem>(),
     uniqueItems: new Map<string, StoredUniqueItem>(),
+    mountLinks: [] as ItemLink[],
+    installLinks: [] as ItemLink[],
   };
   let nextId = 1;
   let nextUniqueId = 1;
 
   function toHolding(data: HoldingCreate): StoredItemHolding {
     return {
-      id: `ic-${nextId++}`,
+      id: data.id ?? `ic-${nextId++}`,
       quantity: 1,
       currentUses: 0,
       isEquipped: false,
@@ -72,9 +72,10 @@ export function createItemHoldingStore() {
   const prisma = {
     itemCharacter: {
       findFirst: async (args: { where?: Record<string, unknown> }) =>
-        state.holdings.find((row) => matches(row, args.where)) ?? null,
+        state.holdings.find((row) => prismaWhereMatches(row, args.where)) ??
+        null,
       findMany: async (args: { where?: Record<string, unknown> }) =>
-        state.holdings.filter((row) => matches(row, args.where)),
+        state.holdings.filter((row) => prismaWhereMatches(row, args.where)),
       create: async (args: { data: HoldingCreate }) => {
         const row = toHolding(args.data);
         state.holdings.push(row);
@@ -83,6 +84,36 @@ export function createItemHoldingStore() {
       createMany: async (args: { data: HoldingCreate[] }) => {
         state.holdings.push(...args.data.map(toHolding));
         return { count: args.data.length };
+      },
+      updateMany: async (args: {
+        where?: Record<string, unknown>;
+        data: Record<string, unknown>;
+      }) => {
+        let count = 0;
+        for (const row of state.holdings) {
+          if (!prismaWhereMatches(row, args.where)) continue;
+          Object.assign(row, args.data);
+          count += 1;
+        }
+        return { count };
+      },
+    },
+    vehicleMountedItem: {
+      deleteMany: async (args: { where?: Record<string, unknown> }) => {
+        const before = state.mountLinks.length;
+        state.mountLinks = state.mountLinks.filter(
+          (link) => !prismaWhereMatches(link, args.where)
+        );
+        return { count: before - state.mountLinks.length };
+      },
+    },
+    botInstalledItem: {
+      deleteMany: async (args: { where?: Record<string, unknown> }) => {
+        const before = state.installLinks.length;
+        state.installLinks = state.installLinks.filter(
+          (link) => !prismaWhereMatches(link, args.where)
+        );
+        return { count: before - state.installLinks.length };
       },
     },
     item: {
@@ -125,11 +156,15 @@ export function createItemHoldingStore() {
     $transaction: async <T>(fn: (tx: typeof prisma) => Promise<T>) => {
       const holdings = state.holdings.map((row) => ({ ...row }));
       const uniqueItems = new Map(state.uniqueItems);
+      const mountLinks = state.mountLinks.map((link) => ({ ...link }));
+      const installLinks = state.installLinks.map((link) => ({ ...link }));
       try {
         return await fn(prisma);
       } catch (error) {
         state.holdings = holdings;
         state.uniqueItems = uniqueItems;
+        state.mountLinks = mountLinks;
+        state.installLinks = installLinks;
         throw error;
       }
     },
@@ -143,6 +178,8 @@ export function createItemHoldingStore() {
       state.items.clear();
       state.customItems.clear();
       state.uniqueItems.clear();
+      state.mountLinks = [];
+      state.installLinks = [];
       nextId = 1;
       nextUniqueId = 1;
     },

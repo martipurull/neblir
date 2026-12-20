@@ -3,12 +3,13 @@ import {
   type CharacterForCombatSync,
   computeCombatInfoUpdateForCharacter,
 } from "@/app/lib/equipCombatUtils";
+import { ItemHoldingCountError } from "@/app/lib/itemHolding";
 import {
-  InventoryTransferConflictError,
   performInventoryItemTransfer,
   validateInventoryTransferParties,
 } from "@/app/lib/prisma/inventoryTransfer";
 import type { AuthNextRequest } from "@/app/lib/types/api";
+import { itemHoldingCountSchema } from "@/app/lib/types/item";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 import { logger } from "@/logger";
@@ -20,7 +21,7 @@ import { z } from "zod";
 
 const transferBodySchema = z.object({
   toCharacterId: z.string().min(1, "Recipient is required"),
-  quantity: z.number().int().min(1, "Quantity must be at least 1"),
+  count: itemHoldingCountSchema,
 });
 
 async function syncCombatForCharacter(characterId: string) {
@@ -76,20 +77,13 @@ export const POST = auth(async (request: AuthNextRequest, { params }) => {
       );
     }
 
-    const { toCharacterId, quantity } = parsed.data;
+    const { toCharacterId, count } = parsed.data;
 
     const entry = await prisma.itemCharacter.findFirst({
       where: { id: itemCharacterId, characterId: fromCharacterId },
     });
     if (!entry) {
       return errorResponse("Item not found in character inventory", 404);
-    }
-
-    if (quantity > entry.quantity) {
-      return errorResponse(
-        "Quantity cannot exceed the amount in this stack",
-        400
-      );
     }
 
     const partyError = await validateInventoryTransferParties(
@@ -108,13 +102,13 @@ export const POST = auth(async (request: AuthNextRequest, { params }) => {
         fromCharacterId,
         toCharacterId,
         itemCharacterId,
-        quantity,
+        count,
       });
     } catch (e) {
       if (e instanceof Error && e.message === "ITEM_NOT_FOUND") {
         return errorResponse("Item not found in character inventory", 404);
       }
-      if (e instanceof InventoryTransferConflictError) {
+      if (e instanceof ItemHoldingCountError) {
         return errorResponse(e.message, 409);
       }
       throw e;

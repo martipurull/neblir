@@ -405,6 +405,14 @@ export type UniqueItemUpdateResponse = z.infer<
   typeof uniqueItemUpdateResponseSchema
 >;
 
+/** How many copies a move, gift, or discard takes from the opened copy's Stack. */
+export const itemHoldingCountSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(MAX_ITEM_HOLDING_COUNT)
+  .default(1);
+
 // ---- Add to inventory ----
 
 export const addToInventorySchema = z.object({

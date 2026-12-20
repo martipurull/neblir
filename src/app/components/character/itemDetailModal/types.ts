@@ -26,7 +26,7 @@ export interface ItemDetailModalProps {
   characterId: string;
   gameId?: string | null;
   mutate: KeyedMutator<CharacterDetail | null>;
-  /** When set, user can give part or all of the stack to another character (same-game rules enforced server-side). */
+  /** When set, user can give copies of this item to another character (same-game rules enforced server-side). */
   resolveGiveRecipients?: (
     entry: InventoryEntry
   ) => Promise<SelectDropdownOption[]>;

@@ -1,19 +1,19 @@
 "use client";
 
-import { ModalNumberField } from "@/app/components/games/shared/ModalNumberField";
 import { Button } from "@/app/components/shared/Button";
 import type { SelectDropdownOption } from "@/app/components/shared/SelectDropdown";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
-import type { InventoryEntry } from "./types";
+import { useId } from "react";
+import { ItemDetailCopyCountField } from "./ItemDetailCopyCountField";
 import { innerActionPanelClass } from "./utils";
 
 type ItemDetailGiveSectionProps = {
-  entry: InventoryEntry;
   giveOpen: boolean;
   onGiveOpen: () => void;
   onGiveCancel: () => void;
-  giveQuantity: number;
-  onGiveQuantityChange: (n: number) => void;
+  stackSize: number;
+  countDraft: string;
+  onCountDraftChange: (value: string) => void;
   recipientId: string;
   onRecipientIdChange: (id: string) => void;
   recipientOptions: SelectDropdownOption[];
@@ -25,12 +25,12 @@ type ItemDetailGiveSectionProps = {
 };
 
 export function ItemDetailGiveSection({
-  entry,
   giveOpen,
   onGiveOpen,
   onGiveCancel,
-  giveQuantity,
-  onGiveQuantityChange,
+  stackSize,
+  countDraft,
+  onCountDraftChange,
   recipientId,
   onRecipientIdChange,
   recipientOptions,
@@ -40,6 +40,7 @@ export function ItemDetailGiveSection({
   giveSubmitting,
   onGiveConfirm,
 }: ItemDetailGiveSectionProps) {
+  const countFieldId = useId();
   if (!giveOpen) {
     return (
       <Button
@@ -68,26 +69,13 @@ export function ItemDetailGiveSection({
           Cancel
         </Button>
       </div>
-      <div>
-        <ModalNumberField
-          id="give-quantity"
-          label="How many"
-          value={String(giveQuantity)}
-          onChange={(v) => {
-            const n = Number.parseInt(v, 10);
-            if (Number.isNaN(n)) return;
-            onGiveQuantityChange(
-              Math.min(Math.max(1, n), Math.max(1, entry.quantity))
-            );
-          }}
-          disabled={giveSubmitting}
-          min={1}
-          max={entry.quantity}
-        />
-        <p className="mt-1 text-xs text-white/50">
-          You have {entry.quantity} in this stack.
-        </p>
-      </div>
+      <ItemDetailCopyCountField
+        id={countFieldId}
+        stackSize={stackSize}
+        value={countDraft}
+        onChange={onCountDraftChange}
+        disabled={giveSubmitting}
+      />
       <div className="rounded-md bg-paleBlue p-3">
         {recipientsLoading ? (
           <p className="text-sm text-black/70">Loading characters…</p>

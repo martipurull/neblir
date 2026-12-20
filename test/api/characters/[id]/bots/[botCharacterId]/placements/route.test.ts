@@ -5,6 +5,7 @@ import {
   makeAuthedRequest,
   makeParams,
   makeUnauthedRequest,
+  prismaWhereMatches,
 } from "../../../../../helpers";
 
 type Holding = {
@@ -118,19 +119,7 @@ function matches(
   row: object,
   where: Record<string, unknown> | undefined
 ): boolean {
-  if (!where) return true;
-  return Object.entries(where).every(([key, expected]) => {
-    const actual = (row as Record<string, unknown>)[key];
-    if (
-      expected != null &&
-      typeof expected === "object" &&
-      "in" in expected &&
-      Array.isArray((expected as { in: unknown[] }).in)
-    ) {
-      return (expected as { in: unknown[] }).in.includes(actual);
-    }
-    return actual === expected;
-  });
+  return prismaWhereMatches(row, where);
 }
 
 function applyUpdate<T extends { id: string }>(
@@ -220,6 +209,18 @@ const prisma = {
       where: { id: string };
       data: Record<string, unknown>;
     }) => applyUpdate(state.items, args.where, args.data),
+    updateMany: async (args: {
+      where?: Record<string, unknown>;
+      data: Record<string, unknown>;
+    }) => {
+      let count = 0;
+      for (const row of state.items) {
+        if (!matches(row, args.where)) continue;
+        applyUpdate(state.items, { id: row.id }, args.data);
+        count += 1;
+      }
+      return { count };
+    },
     delete: async (args: { where: { id: string } }) => {
       const index = state.items.findIndex((row) => row.id === args.where.id);
       if (index < 0) throw new Error("Missing item");
@@ -228,11 +229,9 @@ const prisma = {
     },
   },
   botInstalledItem: {
-    deleteMany: async (args: { where: { itemCharacterId: string } }) => {
+    deleteMany: async (args: { where?: Record<string, unknown> }) => {
       const before = state.links.length;
-      state.links = state.links.filter(
-        (link) => link.itemCharacterId !== args.where.itemCharacterId
-      );
+      state.links = state.links.filter((link) => !matches(link, args.where));
       return { count: before - state.links.length };
     },
     create: async (args: {
@@ -929,9 +928,10 @@ describe("bot placements", () => {
     );
   });
 
-  it("leaves the remainder in place on a partial transfer and clears the link when the stack is given away", async () => {
+  it("gives an installed copy carried and leaves the giver's other copy in place", async () => {
     addCatalogueItem("servo", 1, true);
-    addStack({ id: "ic-servo", itemId: "servo", quantity: 2 });
+    addStack({ id: "ic-servo", itemId: "servo" });
+    addStack({ id: "ic-servo-b", itemId: "servo" });
     const { POST: place } =
       await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/route");
     const { POST: transfer } =
@@ -950,41 +950,25 @@ describe("bot placements", () => {
       ).status
     ).toBe(201);
 
-    const partial = await invokeRoute(
+    const given = await invokeRoute(
       transfer,
-      makeAuthedRequest({ toCharacterId: "char-2", quantity: 1 }, "user-1"),
+      makeAuthedRequest({ toCharacterId: "char-2", count: 1 }, "user-1"),
       makeParams({ id: "char-1", itemCharacterId: "ic-servo" })
     );
-    expect(partial.status).toBe(200);
-    const giver = state.items.find((row) => row.id === "ic-servo");
-    const recipient = state.items.find((row) => row.characterId === "char-2");
-    expect(giver).toEqual(
+    expect(given.status).toBe(200);
+    expect(state.items.find((row) => row.id === "ic-servo")).toEqual(
       expect.objectContaining({
-        quantity: 1,
-        itemLocation: "bot-installed:hold-1",
-      })
-    );
-    expect(recipient).toEqual(
-      expect.objectContaining({
-        quantity: 1,
+        characterId: "char-2",
         itemLocation: "carried",
       })
     );
-    expect(state.links).toEqual([
-      expect.objectContaining({ itemCharacterId: "ic-servo" }),
-    ]);
-
-    const rest = await invokeRoute(
-      transfer,
-      makeAuthedRequest({ toCharacterId: "char-2", quantity: 1 }, "user-1"),
-      makeParams({ id: "char-1", itemCharacterId: "ic-servo" })
+    expect(state.items.find((row) => row.id === "ic-servo-b")).toEqual(
+      expect.objectContaining({
+        characterId: "char-1",
+        itemLocation: "carried",
+      })
     );
-    expect(rest.status).toBe(200);
-    expect(state.items.find((row) => row.id === "ic-servo")).toBeUndefined();
     expect(state.links).toEqual([]);
-    expect(
-      state.items.find((row) => row.characterId === "char-2")?.itemLocation
-    ).toBe("carried");
   });
 
   it("returns 400 for a bad placement body and 404 when the item is missing", async () => {
@@ -1152,7 +1136,7 @@ describe("bot placements", () => {
 
   it("delivers a gift carried when the recipient already has that item placed", async () => {
     addCatalogueItem("servo", 1, true);
-    addStack({ id: "ic-giver", itemId: "servo", quantity: 2 });
+    addStack({ id: "ic-giver", itemId: "servo" });
     state.holdings.push({
       id: "hold-2",
       characterId: "char-2",
@@ -1192,26 +1176,26 @@ describe("bot placements", () => {
       ).status
     ).toBe(201);
 
-    const partial = await invokeRoute(
+    const given = await invokeRoute(
       transfer,
-      makeAuthedRequest({ toCharacterId: "char-2", quantity: 1 }, "user-1"),
+      makeAuthedRequest({ toCharacterId: "char-2", count: 1 }, "user-1"),
       makeParams({ id: "char-1", itemCharacterId: "ic-giver" })
     );
-    expect(partial.status).toBe(200);
+    expect(given.status).toBe(200);
     expect(state.items.find((row) => row.id === "ic-giver")).toEqual(
       expect.objectContaining({
-        quantity: 1,
-        itemLocation: "bot-installed:hold-1",
+        characterId: "char-2",
+        itemLocation: "carried",
       })
     );
     expect(state.items.find((row) => row.id === "ic-recipient")).toEqual(
       expect.objectContaining({
-        quantity: 2,
-        itemLocation: "carried",
+        characterId: "char-2",
+        itemLocation: "bot-installed:hold-2",
       })
     );
     expect(state.links).toEqual([
-      expect.objectContaining({ itemCharacterId: "ic-giver" }),
+      expect.objectContaining({ itemCharacterId: "ic-recipient" }),
     ]);
   });
 

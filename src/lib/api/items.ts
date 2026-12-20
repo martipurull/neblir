@@ -210,7 +210,7 @@ export async function deleteCharacterInventoryEntry(
 export async function transferInventoryItem(
   characterId: string,
   itemCharacterId: string,
-  body: { toCharacterId: string; quantity: number }
+  body: { toCharacterId: string; count: number }
 ): Promise<void> {
   const response = await fetch(
     `/api/characters/${encodeURIComponent(characterId)}/inventory/${encodeURIComponent(itemCharacterId)}/transfer`,

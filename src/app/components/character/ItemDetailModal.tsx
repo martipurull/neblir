@@ -59,7 +59,7 @@ export function ItemDetailModal({
   const [discardError, setDiscardError] = useState<string | null>(null);
   const [discardCountDraft, setDiscardCountDraft] = useState("1");
   const [giveOpen, setGiveOpen] = useState(false);
-  const [giveQuantity, setGiveQuantity] = useState(1);
+  const [giveCountDraft, setGiveCountDraft] = useState("1");
   const [recipientId, setRecipientId] = useState("");
   const [recipientOptions, setRecipientOptions] = useState<
     SelectDropdownOption[]
@@ -90,7 +90,7 @@ export function ItemDetailModal({
       setRecipientOptions([]);
       setRecipientsError(null);
       setGiveError(null);
-      setGiveQuantity(1);
+      setGiveCountDraft("1");
       setDamageRollOpen(false);
       setStatusError(null);
     }
@@ -113,10 +113,6 @@ export function ItemDetailModal({
       })
       .finally(() => setRecipientsLoading(false));
   }, [giveOpen, resolveGiveRecipients, entry]);
-
-  useEffect(() => {
-    setGiveQuantity((q) => Math.min(Math.max(1, q), entry.quantity));
-  }, [entry.quantity, entry.id]);
 
   const carried = isItemCarried(entry);
   const displayLocation = carried
@@ -146,6 +142,7 @@ export function ItemDetailModal({
   );
 
   const discardCount = copyCountForStack(discardCountDraft, stackSize);
+  const giveCount = copyCountForStack(giveCountDraft, stackSize);
 
   const submitPlaceChange = async (
     body:
@@ -226,7 +223,7 @@ export function ItemDetailModal({
     try {
       await transferInventoryItem(characterId, entry.id, {
         toCharacterId: recipientId,
-        quantity: giveQuantity,
+        count: giveCount,
       });
       await mutate();
       setGiveOpen(false);
@@ -401,10 +398,10 @@ export function ItemDetailModal({
           <div className="mt-6 pt-4 border-t border-white/20 space-y-3">
             {resolveGiveRecipients ? (
               <ItemDetailGiveSection
-                entry={entry}
                 giveOpen={giveOpen}
-                giveQuantity={giveQuantity}
-                onGiveQuantityChange={setGiveQuantity}
+                stackSize={stackSize}
+                countDraft={giveCountDraft}
+                onCountDraftChange={setGiveCountDraft}
                 recipientId={recipientId}
                 onRecipientIdChange={setRecipientId}
                 recipientOptions={recipientOptions}

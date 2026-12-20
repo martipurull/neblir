@@ -1,116 +1,56 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createItemHoldingStore } from "../../../api/itemHoldingStore";
 
-const itemCharacterFindFirst = vi.fn();
-const itemCharacterDelete = vi.fn();
-const itemCharacterUpdate = vi.fn();
-const itemCharacterCreate = vi.fn();
-const vehicleMountedItemDeleteMany = vi.fn();
-const botInstalledItemDeleteMany = vi.fn();
-const getMaxUsesForItem = vi.fn();
+const store = createItemHoldingStore();
 
-vi.mock("@/app/lib/prisma/client", () => ({
-  prisma: {
-    itemCharacter: {
-      findFirst: (...args: unknown[]) => itemCharacterFindFirst(...args),
-    },
-    $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
-      fn({
-        itemCharacter: {
-          findFirst: (...args: unknown[]) => itemCharacterFindFirst(...args),
-          delete: (...args: unknown[]) => itemCharacterDelete(...args),
-          update: (...args: unknown[]) => itemCharacterUpdate(...args),
-          create: (...args: unknown[]) => itemCharacterCreate(...args),
-        },
-        vehicleMountedItem: {
-          deleteMany: (...args: unknown[]) =>
-            vehicleMountedItemDeleteMany(...args),
-        },
-        botInstalledItem: {
-          deleteMany: (...args: unknown[]) =>
-            botInstalledItemDeleteMany(...args),
-        },
-      }),
-  },
-}));
+vi.mock("@/app/lib/prisma/client", () => ({ prisma: store.prisma }));
 
-vi.mock("@/app/lib/prisma/itemCharacter", () => ({
-  getMaxUsesForItem: (...args: unknown[]) => getMaxUsesForItem(...args),
-}));
-
-describe("performInventoryItemTransfer mount cleanup", () => {
+describe("performInventoryItemTransfer", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    getMaxUsesForItem.mockResolvedValue(null);
-    const sourceRow = {
-      id: "ic-1",
-      characterId: "from-char",
-      quantity: 2,
-      currentUses: 0,
-      equipSlots: [] as string[],
-      sourceType: "GLOBAL_ITEM" as const,
-      itemId: "item-1",
-      customName: null,
-      status: "FUNCTIONAL" as const,
-      itemLocation: "vehicle-mounted:vc-1",
-    };
-    itemCharacterFindFirst.mockImplementation(
-      async (args: { where?: { id?: string; characterId?: string } }) => {
-        if (args.where?.id === "ic-1") return sourceRow;
-        if (args.where?.characterId === "to-char") return null;
-        return null;
-      }
-    );
-    vehicleMountedItemDeleteMany.mockResolvedValue({ count: 1 });
-    botInstalledItemDeleteMany.mockResolvedValue({ count: 0 });
-    itemCharacterUpdate.mockResolvedValue({});
-    itemCharacterCreate.mockResolvedValue({});
+    store.reset();
+    store.state.items.set("item-1", { id: "item-1", maxUses: null });
   });
 
-  it("detaches any vehicle mount when giving an inventory item", async () => {
+  it("clears a vehicle mount when giving that copy", async () => {
+    store.seedHolding({
+      id: "ic-1",
+      characterId: "from-char",
+      sourceType: "GLOBAL_ITEM",
+      itemId: "item-1",
+      itemLocation: "vehicle-mounted:vc-1",
+    });
+    store.state.mountLinks.push({ itemCharacterId: "ic-1" });
+
     const { performInventoryItemTransfer } =
       await import("@/app/lib/prisma/inventoryTransfer");
-
     await performInventoryItemTransfer({
       fromCharacterId: "from-char",
       toCharacterId: "to-char",
       itemCharacterId: "ic-1",
-      quantity: 1,
+      count: 1,
     });
 
-    expect(vehicleMountedItemDeleteMany).toHaveBeenCalledWith({
-      where: { itemCharacterId: "ic-1" },
-    });
-    expect(itemCharacterUpdate).toHaveBeenCalledWith(
+    expect(store.state.holdings.find((row) => row.id === "ic-1")).toEqual(
       expect.objectContaining({
-        where: { id: "ic-1" },
-        data: expect.objectContaining({
-          itemLocation: "carried",
-          stashGameId: null,
-        }),
+        characterId: "to-char",
+        itemLocation: "carried",
+        stashGameId: null,
       })
     );
+    expect(store.state.mountLinks).toEqual([]);
   });
 
-  it("delivers a gifted item carried with no recorded game and leaves the stash remainder", async () => {
-    const sourceRow = {
-      id: "ic-1",
-      characterId: "from-char",
-      quantity: 2,
-      currentUses: 0,
-      equipSlots: [] as string[],
-      sourceType: "GLOBAL_ITEM" as const,
-      itemId: "item-1",
-      customName: null,
-      status: "FUNCTIONAL" as const,
-      itemLocation: "Indira's Flat",
-      stashGameId: "game-1",
-    };
-    itemCharacterFindFirst.mockImplementation(
-      async (args: { where?: { id?: string; characterId?: string } }) => {
-        if (args.where?.id === "ic-1") return sourceRow;
-        return null;
-      }
-    );
+  it("gives 1 of 3 stashed copies and leaves the other two in the Stash", async () => {
+    for (const id of ["ic-1", "ic-2", "ic-3"]) {
+      store.seedHolding({
+        id,
+        characterId: "from-char",
+        sourceType: "GLOBAL_ITEM",
+        itemId: "item-1",
+        itemLocation: "Indira's Flat",
+        stashGameId: "game-1",
+      });
+    }
 
     const { performInventoryItemTransfer } =
       await import("@/app/lib/prisma/inventoryTransfer");
@@ -118,62 +58,42 @@ describe("performInventoryItemTransfer mount cleanup", () => {
       fromCharacterId: "from-char",
       toCharacterId: "to-char",
       itemCharacterId: "ic-1",
-      quantity: 1,
+      count: 1,
     });
 
-    expect(itemCharacterUpdate).toHaveBeenCalledWith({
-      where: { id: "ic-1" },
-      data: {
-        quantity: 1,
-        equipSlots: [],
-        isEquipped: false,
-        currentUses: 0,
-      },
-    });
-    expect(itemCharacterCreate).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(store.state.holdings.find((row) => row.id === "ic-1")).toEqual(
+      expect.objectContaining({
         characterId: "to-char",
-        quantity: 1,
         itemLocation: "carried",
         stashGameId: null,
-      }),
-    });
+      })
+    );
+    expect(
+      store.holdingsOf("from-char").map((row) => ({
+        id: row.id,
+        itemLocation: row.itemLocation,
+      }))
+    ).toEqual([
+      { id: "ic-2", itemLocation: "Indira's Flat" },
+      { id: "ic-3", itemLocation: "Indira's Flat" },
+    ]);
   });
 
-  it("puts a gift onto an existing holding as carried and clears that game", async () => {
-    const sourceRow = {
+  it("delivers a gift as a new carried copy and leaves the recipient's stashed copy in the Stash", async () => {
+    store.seedHolding({
       id: "ic-1",
       characterId: "from-char",
-      quantity: 1,
-      currentUses: 0,
-      equipSlots: [] as string[],
-      sourceType: "GLOBAL_ITEM" as const,
+      sourceType: "GLOBAL_ITEM",
       itemId: "item-1",
-      customName: null,
-      status: "FUNCTIONAL" as const,
-      itemLocation: "carried",
-      stashGameId: null,
-    };
-    const recipientRow = {
+    });
+    store.seedHolding({
       id: "ic-2",
       characterId: "to-char",
-      quantity: 3,
-      currentUses: 0,
-      equipSlots: [] as string[],
-      sourceType: "GLOBAL_ITEM" as const,
+      sourceType: "GLOBAL_ITEM",
       itemId: "item-1",
-      customName: null,
-      status: "FUNCTIONAL" as const,
       itemLocation: "Indira's Flat",
       stashGameId: "game-1",
-    };
-    itemCharacterFindFirst.mockImplementation(
-      async (args: { where?: { id?: string; characterId?: string } }) => {
-        if (args.where?.id === "ic-1") return sourceRow;
-        if (args.where?.characterId === "to-char") return recipientRow;
-        return null;
-      }
-    );
+    });
 
     const { performInventoryItemTransfer } =
       await import("@/app/lib/prisma/inventoryTransfer");
@@ -181,26 +101,22 @@ describe("performInventoryItemTransfer mount cleanup", () => {
       fromCharacterId: "from-char",
       toCharacterId: "to-char",
       itemCharacterId: "ic-1",
-      quantity: 1,
+      count: 1,
     });
 
-    expect(vehicleMountedItemDeleteMany).toHaveBeenCalledWith({
-      where: { itemCharacterId: "ic-2" },
-    });
-    expect(botInstalledItemDeleteMany).toHaveBeenCalledWith({
-      where: { itemCharacterId: "ic-1" },
-    });
-    expect(botInstalledItemDeleteMany).toHaveBeenCalledWith({
-      where: { itemCharacterId: "ic-2" },
-    });
-    expect(itemCharacterUpdate).toHaveBeenCalledWith({
-      where: { id: "ic-2" },
-      data: {
-        quantity: { increment: 1 },
-        currentUses: 0,
+    expect(store.state.holdings.find((row) => row.id === "ic-1")).toEqual(
+      expect.objectContaining({
+        characterId: "to-char",
         itemLocation: "carried",
         stashGameId: null,
-      },
-    });
+      })
+    );
+    expect(store.state.holdings.find((row) => row.id === "ic-2")).toEqual(
+      expect.objectContaining({
+        characterId: "to-char",
+        itemLocation: "Indira's Flat",
+        stashGameId: "game-1",
+      })
+    );
   });
 });

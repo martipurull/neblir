@@ -1,8 +1,4 @@
-import {
-  equipSlotsAfterTransferOut,
-  splitStackUses,
-  validateInventoryTransferParties,
-} from "@/app/lib/prisma/inventoryTransfer";
+import { validateInventoryTransferParties } from "@/app/lib/prisma/inventoryTransfer";
 import { prisma } from "@/app/lib/prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,24 +10,6 @@ vi.mock("@/app/lib/prisma/client", () => ({
     gameCharacter: { findMany: vi.fn(), findFirst: vi.fn() },
   },
 }));
-
-describe("splitStackUses", () => {
-  it("splits uses proportionally (floor)", () => {
-    expect(splitStackUses(10, 3, 2)).toEqual({ transferred: 6, remaining: 4 });
-  });
-
-  it("returns all uses as remaining when transfer quantity is zero edge", () => {
-    expect(splitStackUses(5, 3, 0)).toEqual({ transferred: 0, remaining: 5 });
-  });
-});
-
-describe("equipSlotsAfterTransferOut", () => {
-  it("trims equipped slots to new stack size", () => {
-    expect(equipSlotsAfterTransferOut(["HAND", "HAND", "FOOT"], 1)).toEqual([
-      "HAND",
-    ]);
-  });
-});
 
 describe("validateInventoryTransferParties", () => {
   beforeEach(() => {

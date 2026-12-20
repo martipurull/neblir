@@ -73,6 +73,26 @@ export function clearCatalogueR2() {
   delete process.env.R2_NEBLIR_CATALOGUE_BUCKET_SECRET_ACCESS_KEY;
 }
 
+/** Prisma `where` match used by in-memory route stores, including `{ in: [...] }`. */
+export function prismaWhereMatches(
+  row: object,
+  where: Record<string, unknown> | undefined = {}
+): boolean {
+  if (!where) return true;
+  return Object.entries(where).every(([key, expected]) => {
+    const actual = (row as Record<string, unknown>)[key];
+    if (
+      expected != null &&
+      typeof expected === "object" &&
+      "in" in expected &&
+      Array.isArray((expected as { in: unknown[] }).in)
+    ) {
+      return (expected as { in: unknown[] }).in.includes(actual);
+    }
+    return actual === expected;
+  });
+}
+
 /** POST handlers that read `request.formData()` (e.g. CSV import). */
 export function makeAuthedFormDataRequest(
   formData: FormData,
