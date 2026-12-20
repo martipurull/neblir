@@ -1,7 +1,9 @@
+import { getInventoryEntryCarriedWeight } from "@/app/lib/carryWeightUtils";
 import {
   isItemCarried,
   isVehicleItemLocation,
   parseBotItemLocation,
+  parseVehicleMountedItemLocation,
 } from "@/app/lib/constants/inventory";
 import { getEquippedInstanceCount } from "@/app/lib/equipUtils";
 import { foldSharedName } from "@/app/lib/sharedNameFold";
@@ -48,6 +50,41 @@ export type ItemHoldingSlotTypes = {
   equipSlotTypes?: string[] | null;
 };
 
+export type ItemHoldingLayoutMember = ItemHoldingStackMember & {
+  quantity?: number;
+  item?: {
+    name?: string | null;
+    weight?: number | null;
+    equipSlotTypes?: string[] | null;
+    maxUses?: number | null;
+  } | null;
+};
+
+export type InventoryStackOpenStorage = {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+};
+
+export type InventoryStackOpenState = Readonly<Record<string, boolean>>;
+
+type InventoryHoldingLayoutRow<T> = {
+  kind: "holding";
+  holding: T;
+};
+
+type InventoryStackLayoutRow<T> = {
+  kind: "stack";
+  stackKey: string;
+  holdings: T[];
+  holdingCount: number;
+  totalWeightKg: number;
+  open: boolean;
+};
+
+export type InventoryLayoutRow<T> =
+  | InventoryHoldingLayoutRow<T>
+  | InventoryStackLayoutRow<T>;
+
 export type ItemHoldingCopy = {
   id: string | null;
   characterId: string;
@@ -87,19 +124,145 @@ function whereaboutsKey(itemLocation: string | null | undefined): string {
   return `stash:${foldSharedName(trimmed)}`;
 }
 
+/** Stable key for one Stack: item, whereabouts fold, status, and nickname. */
+export function itemHoldingStackKey(
+  holding: Pick<
+    ItemHoldingStackMember,
+    "sourceType" | "itemId" | "itemLocation" | "status" | "customName"
+  >
+): string {
+  return [
+    holding.sourceType,
+    holding.itemId,
+    whereaboutsKey(holding.itemLocation),
+    holding.status,
+    nicknameKey(holding.customName),
+  ].join("\0");
+}
+
+function holdingMayJoinInventoryCardStack(
+  holding: ItemHoldingStackMember
+): boolean {
+  if (occupiesSlot(holding)) return false;
+  const location = holding.itemLocation;
+  if (parseVehicleMountedItemLocation(location)) return false;
+  if (parseBotItemLocation(location)?.place === "installed") return false;
+  if (isItemCarried({ itemLocation: location })) return true;
+  const trimmed = location?.trim() ?? "";
+  if (isVehicleItemLocation(trimmed) || parseBotItemLocation(trimmed)) {
+    return false;
+  }
+  return true;
+}
+
+function layoutDisplayName(holding: ItemHoldingLayoutMember): string {
+  const nickname = holding.customName?.trim() ?? "";
+  if (nickname.length > 0) return nickname;
+  const itemName = holding.item?.name?.trim() ?? "";
+  return itemName.length > 0 ? itemName : "Unknown item";
+}
+
+function rowAnchorHolding<T extends ItemHoldingLayoutMember>(
+  row: InventoryLayoutRow<T>
+): T | undefined {
+  return row.kind === "stack" ? row.holdings[0] : row.holding;
+}
+
+function compareLayoutRows<T extends ItemHoldingLayoutMember>(
+  left: InventoryLayoutRow<T>,
+  right: InventoryLayoutRow<T>
+): number {
+  const leftHolding = rowAnchorHolding(left);
+  const rightHolding = rowAnchorHolding(right);
+  const leftName = leftHolding ? layoutDisplayName(leftHolding) : "";
+  const rightName = rightHolding ? layoutDisplayName(rightHolding) : "";
+  const byName = leftName.localeCompare(rightName, undefined, {
+    sensitivity: "base",
+  });
+  if (byName !== 0) return byName;
+  const leftId =
+    left.kind === "stack"
+      ? (left.holdings[0]?.id ?? left.stackKey)
+      : left.holding.id;
+  const rightId =
+    right.kind === "stack"
+      ? (right.holdings[0]?.id ?? right.stackKey)
+      : right.holding.id;
+  return leftId.localeCompare(rightId);
+}
+
+function stackTotalWeightKg<T extends ItemHoldingLayoutMember>(
+  holdings: readonly T[]
+): number {
+  return holdings.reduce(
+    (sum, holding) =>
+      sum +
+      getInventoryEntryCarriedWeight({
+        quantity: 1,
+        equipSlots: holding.equipSlots ?? undefined,
+        item: holding.item,
+      }),
+    0
+  );
+}
+
+/**
+ * Inventory-card rows for one section: a Stack of identical copies, or a
+ * plain holding. A Stack with no remembered choice is closed. Copies inside
+ * a Stack are oldest first by id.
+ */
+export function projectInventoryStackRows<T extends ItemHoldingLayoutMember>(
+  holdings: readonly T[],
+  options?: { openByKey?: InventoryStackOpenState }
+): InventoryLayoutRow<T>[] {
+  const openByKey = options?.openByKey ?? {};
+  const buckets = new Map<string, T[]>();
+  const singles: T[] = [];
+
+  for (const holding of holdings) {
+    if (!holdingMayJoinInventoryCardStack(holding)) {
+      singles.push(holding);
+      continue;
+    }
+    const stackKey = itemHoldingStackKey(holding);
+    const bucket = buckets.get(stackKey);
+    if (bucket) bucket.push(holding);
+    else buckets.set(stackKey, [holding]);
+  }
+
+  const rows: InventoryLayoutRow<T>[] = [];
+  for (const holding of singles) {
+    rows.push({ kind: "holding", holding });
+  }
+  for (const [stackKey, bucket] of buckets) {
+    const copies = [...bucket].sort((left, right) =>
+      compareHoldingIds(left.id, right.id)
+    );
+    if (copies.length === 1) {
+      const only = copies[0];
+      if (only) rows.push({ kind: "holding", holding: only });
+      continue;
+    }
+    rows.push({
+      kind: "stack",
+      stackKey,
+      holdings: copies,
+      holdingCount: copies.length,
+      totalWeightKg: stackTotalWeightKg(copies),
+      open: openByKey[stackKey] ?? false,
+    });
+  }
+
+  return rows.sort(compareLayoutRows);
+}
+
 /** Two holdings form one Stack only when identity matches and neither occupies a slot. */
 export function holdingsShareStack(
   left: ItemHoldingStackMember,
   right: ItemHoldingStackMember
 ): boolean {
   if (occupiesSlot(left) || occupiesSlot(right)) return false;
-  return (
-    left.sourceType === right.sourceType &&
-    left.itemId === right.itemId &&
-    whereaboutsKey(left.itemLocation) === whereaboutsKey(right.itemLocation) &&
-    left.status === right.status &&
-    nicknameKey(left.customName) === nicknameKey(right.customName)
-  );
+  return itemHoldingStackKey(left) === itemHoldingStackKey(right);
 }
 
 function compareHoldingIds(left: string, right: string): number {
@@ -296,5 +459,62 @@ export function expandItemHoldingStack(
       equipSlotsByCopy[index] ?? [],
       botEquipSlotsByCopy[index] ?? []
     )
+  );
+}
+
+const STACK_OPEN_SESSION_PREFIX = "neblir:inventory-stack-open:v1:";
+
+function inventoryStackOpenSessionKey(characterId: string): string {
+  return `${STACK_OPEN_SESSION_PREFIX}${characterId}`;
+}
+
+export function parseInventoryStackOpen(raw: string): Record<string, boolean> {
+  if (raw === "") return {};
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      return {};
+    }
+    const parsed: Record<string, boolean> = {};
+    for (const [stackKey, open] of Object.entries(value)) {
+      if (typeof open === "boolean") parsed[stackKey] = open;
+    }
+    return parsed;
+  } catch {
+    return {};
+  }
+}
+
+/** Open or closed Stacks remembered for this character. Another character is empty. */
+export function readInventoryStackOpen(
+  storage: InventoryStackOpenStorage,
+  characterId: string
+): Record<string, boolean> {
+  return parseInventoryStackOpen(
+    storage.getItem(inventoryStackOpenSessionKey(characterId)) ?? ""
+  );
+}
+
+export function readInventoryStackOpenRaw(
+  storage: InventoryStackOpenStorage,
+  characterId: string
+): string {
+  return storage.getItem(inventoryStackOpenSessionKey(characterId)) ?? "";
+}
+
+/** Remember one Stack on this character. Other Stacks already stored stay. */
+export function writeInventoryStackOpen(
+  storage: InventoryStackOpenStorage,
+  characterId: string,
+  stackKey: string,
+  open: boolean
+): void {
+  const next = {
+    ...readInventoryStackOpen(storage, characterId),
+    [stackKey]: open,
+  };
+  storage.setItem(
+    inventoryStackOpenSessionKey(characterId),
+    JSON.stringify(next)
   );
 }

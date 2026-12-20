@@ -9,13 +9,16 @@ import {
   InventoryHoldingRow,
   type HoldingRowShared,
 } from "./InventoryHoldingRow";
+import { InventoryStackRows } from "./InventoryStackRows";
 import { StashDrawerHeading } from "./StashDrawerHeading";
 
 type StoredInventoryListProps = {
   characterId: string;
   holdings: ItemCharacter[];
   openByKey: Readonly<Record<string, boolean>>;
+  stackOpenByKey: Readonly<Record<string, boolean>>;
   onToggleStashDrawer: (stashKey: string, open: boolean) => void;
+  onToggleStack: (stackKey: string, open: boolean) => void;
   onRenameStash?: (rename: StashRename) => Promise<void>;
   renameDisabled?: boolean;
   renameError?: string | null;
@@ -26,7 +29,9 @@ export function StoredInventoryList({
   characterId,
   holdings,
   openByKey,
+  stackOpenByKey,
   onToggleStashDrawer,
+  onToggleStack,
   onRenameStash,
   renameDisabled = false,
   renameError,
@@ -38,8 +43,15 @@ export function StoredInventoryList({
         vehicleNamesById: row.vehicleNamesById,
         botNamesById: row.botNamesById,
         openByKey,
+        stackOpenByKey,
       }),
-    [holdings, openByKey, row.botNamesById, row.vehicleNamesById]
+    [
+      holdings,
+      openByKey,
+      row.botNamesById,
+      row.vehicleNamesById,
+      stackOpenByKey,
+    ]
   );
   const placedRows = [...layout.vehicleRows, ...layout.botRows];
 
@@ -97,14 +109,13 @@ export function StoredInventoryList({
                 />
                 {stashDrawer.open ? (
                   <ul id={panelId} className="divide-y divide-black">
-                    {stashDrawer.holdings.map((holding) => (
-                      <InventoryHoldingRow
-                        key={holding.id}
-                        holding={holding}
-                        variant="stored"
-                        row={row}
-                      />
-                    ))}
+                    <InventoryStackRows
+                      characterId={characterId}
+                      rows={stashDrawer.rows}
+                      variant="stored"
+                      row={row}
+                      onToggleStack={onToggleStack}
+                    />
                   </ul>
                 ) : null}
               </section>

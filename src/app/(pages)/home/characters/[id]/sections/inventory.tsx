@@ -27,27 +27,38 @@ import { patchCharacterInventoryEntryAndMutate } from "@/lib/api/characterInvent
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
 import type { KeyedMutator } from "swr";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { projectInventoryStackRows } from "@/app/lib/itemHolding";
+import { useInventoryStackOpenState } from "@/hooks/use-inventory-stack-open-state";
 import { useStashDrawerOpenState } from "@/hooks/use-stash-drawer-open-state";
 import { useStashPlaceNames } from "@/hooks/use-stash-place-names";
 import {
   InventoryColumnHeader,
-  InventoryHoldingRow,
   type CarriedHoldingRow,
   type HoldingRowShared,
 } from "./InventoryHoldingRow";
+import { InventoryStackRows } from "./InventoryStackRows";
 import { StoredInventoryList } from "./StoredInventoryList";
 
 type InventoryEntry = ItemCharacter;
 
 function InventoryList({
   title,
+  characterId,
   holdings,
+  stackOpenByKey,
+  onToggleStack,
   row,
 }: {
   title: string;
+  characterId: string;
   holdings: InventoryEntry[];
+  stackOpenByKey: Readonly<Record<string, boolean>>;
+  onToggleStack: (stackKey: string, open: boolean) => void;
   row: CarriedHoldingRow;
 }) {
+  const rows = projectInventoryStackRows(holdings, {
+    openByKey: stackOpenByKey,
+  });
   if (holdings.length === 0) return null;
   return (
     <div className="mb-6">
@@ -58,14 +69,13 @@ function InventoryList({
       </div>
       <InventoryColumnHeader variant="carried" />
       <ul className="divide-y divide-black">
-        {holdings.map((holding) => (
-          <InventoryHoldingRow
-            key={holding.id}
-            holding={holding}
-            variant="carried"
-            row={row}
-          />
-        ))}
+        <InventoryStackRows
+          characterId={characterId}
+          rows={rows}
+          variant="carried"
+          row={row}
+          onToggleStack={onToggleStack}
+        />
       </ul>
     </div>
   );
@@ -107,6 +117,8 @@ function InventorySectionContent({
   const { openByKey, setStashDrawerOpen } = useStashDrawerOpenState(
     character.id
   );
+  const { openByKey: stackOpenByKey, setInventoryStackOpen } =
+    useInventoryStackOpenState(character.id);
 
   useEffect(() => {
     if (!detailEntry || !character.inventory?.length) return;
@@ -322,14 +334,19 @@ function InventorySectionContent({
         <>
           <InventoryList
             title="On hand"
+            characterId={character.id}
             holdings={carriedInventory}
+            stackOpenByKey={stackOpenByKey}
+            onToggleStack={setInventoryStackOpen}
             row={carriedRow}
           />
           <StoredInventoryList
             characterId={character.id}
             holdings={inventory}
             openByKey={openByKey}
+            stackOpenByKey={stackOpenByKey}
             onToggleStashDrawer={setStashDrawerOpen}
+            onToggleStack={setInventoryStackOpen}
             onRenameStash={canRenameStash ? renameStash : undefined}
             renameDisabled={stashRenameInFlight}
             renameError={stashRenameError}

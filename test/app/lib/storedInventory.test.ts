@@ -18,7 +18,16 @@ function holding(
   itemLocation: string | null,
   stashGameId?: string | null
 ): StoredInventoryHolding & { stashGameId?: string | null } {
-  return { id, customName: name, itemLocation, stashGameId };
+  return {
+    id,
+    sourceType: "GLOBAL_ITEM",
+    itemId: name.toLowerCase(),
+    status: "FUNCTIONAL",
+    customName: name,
+    itemLocation,
+    stashGameId,
+    item: { name },
+  };
 }
 
 function memoryStorage(): StashDrawerOpenStorage {
@@ -201,6 +210,115 @@ describe("projectStoredInventory", () => {
       "key",
       "map",
     ]);
+  });
+
+  it("groups identical holdings in a Stash drawer into a Stack and counts holdings", () => {
+    const layout = projectStoredInventory(
+      [
+        {
+          id: "grenade-b",
+          sourceType: "GLOBAL_ITEM",
+          itemId: "grenade",
+          status: "FUNCTIONAL",
+          customName: null,
+          itemLocation: "Indira's Flat",
+          item: { name: "Grenade", weight: 1 },
+        },
+        {
+          id: "grenade-a",
+          sourceType: "GLOBAL_ITEM",
+          itemId: "grenade",
+          status: "FUNCTIONAL",
+          customName: null,
+          itemLocation: "indira flat",
+          item: { name: "Grenade", weight: 1 },
+        },
+        {
+          id: "lucky",
+          sourceType: "GLOBAL_ITEM",
+          itemId: "grenade",
+          status: "FUNCTIONAL",
+          customName: "Lucky",
+          itemLocation: "Indira's Flat",
+          item: { name: "Grenade", weight: 1 },
+        },
+      ],
+      { stackOpenByKey: {} }
+    );
+
+    expect(layout.stashDrawers).toHaveLength(1);
+    expect(layout.stashDrawers[0]?.holdingCount).toBe(3);
+    expect(
+      layout.stashDrawers[0]?.rows.map((row) =>
+        row.kind === "stack"
+          ? {
+              kind: "stack",
+              holdingCount: row.holdingCount,
+              open: row.open,
+              ids: row.holdings.map((copy) => copy.id),
+            }
+          : { kind: "holding", id: row.holding.id }
+      )
+    ).toEqual([
+      {
+        kind: "stack",
+        holdingCount: 2,
+        open: false,
+        ids: ["grenade-a", "grenade-b"],
+      },
+      { kind: "holding", id: "lucky" },
+    ]);
+  });
+
+  it("never stacks mounted or bot-installed rows", () => {
+    const layout = projectStoredInventory([
+      {
+        id: "mount-b",
+        sourceType: "GLOBAL_ITEM",
+        itemId: "lamp",
+        status: "FUNCTIONAL",
+        customName: "Lamp",
+        itemLocation: vehicleMountedItemLocation("bike"),
+        item: { name: "Lamp" },
+      },
+      {
+        id: "mount-a",
+        sourceType: "GLOBAL_ITEM",
+        itemId: "lamp",
+        status: "FUNCTIONAL",
+        customName: "Lamp",
+        itemLocation: vehicleMountedItemLocation("bike"),
+        item: { name: "Lamp" },
+      },
+      {
+        id: "install-b",
+        sourceType: "GLOBAL_ITEM",
+        itemId: "blade",
+        status: "FUNCTIONAL",
+        customName: "Blade",
+        itemLocation: botItemLocation("installed", "scout"),
+        item: { name: "Blade" },
+      },
+      {
+        id: "install-a",
+        sourceType: "GLOBAL_ITEM",
+        itemId: "blade",
+        status: "FUNCTIONAL",
+        customName: "Blade",
+        itemLocation: botItemLocation("installed", "scout"),
+        item: { name: "Blade" },
+      },
+    ]);
+
+    expect(layout.vehicleRows.map((row) => row.holding.id)).toEqual([
+      "mount-a",
+      "mount-b",
+    ]);
+    expect(layout.botRows.map((row) => row.holding.id)).toEqual([
+      "install-a",
+      "install-b",
+    ]);
+    expect(layout.stashDrawers).toEqual([]);
   });
 
   it("starts a drawer open and closes only the place that was toggled", () => {

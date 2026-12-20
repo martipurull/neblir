@@ -7,15 +7,30 @@ import {
   type FormatItemLocationLabelOptions,
 } from "@/app/lib/constants/inventory";
 import {
+  projectInventoryStackRows,
+  type InventoryLayoutRow,
+  type InventoryStackOpenState,
+} from "@/app/lib/itemHolding";
+import {
   foldSharedName,
   spellingThatSortsFirst,
 } from "@/app/lib/sharedNameFold";
 
 export type StoredInventoryHolding = {
-  id?: string | null;
+  id: string;
+  sourceType: string;
+  itemId: string;
+  status: string;
   itemLocation?: string | null;
   customName?: string | null;
-  item?: { name?: string | null } | null;
+  equipSlots?: string[] | null;
+  botEquipSlots?: string[] | null;
+  quantity?: number;
+  item?: {
+    name?: string | null;
+    weight?: number | null;
+    equipSlotTypes?: string[] | null;
+  } | null;
 };
 
 type StoredVehicleRow<T> = {
@@ -28,6 +43,7 @@ type StashDrawer<T> = {
   /** Fold of this stash. This character's open or closed memory uses this key. */
   stashKey: string;
   holdings: T[];
+  rows: InventoryLayoutRow<T>[];
   holdingCount: number;
   open: boolean;
 };
@@ -63,9 +79,11 @@ export function projectStoredInventory<T extends StoredInventoryHolding>(
     vehicleNamesById?: FormatItemLocationLabelOptions["vehicleNamesById"];
     botNamesById?: FormatItemLocationLabelOptions["botNamesById"];
     openByKey?: StashDrawerOpenState;
+    stackOpenByKey?: InventoryStackOpenState;
   }
 ): StoredInventoryLayout<T> {
   const openByKey = options?.openByKey ?? {};
+  const stackOpenByKey = options?.stackOpenByKey ?? {};
   const labelOptions = {
     vehicleNamesById: options?.vehicleNamesById,
     botNamesById: options?.botNamesById,
@@ -119,6 +137,9 @@ export function projectStoredInventory<T extends StoredInventoryHolding>(
         heading: spellingThatSortsFirst(bucket.spellings),
         stashKey,
         holdings: rows,
+        rows: projectInventoryStackRows(rows, {
+          openByKey: stackOpenByKey,
+        }),
         holdingCount: rows.length,
         open: openByKey[stashKey] ?? true,
       };

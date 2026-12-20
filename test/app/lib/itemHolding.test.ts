@@ -2,13 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
   botItemLocation,
   vehicleCargoItemLocation,
+  vehicleMountedItemLocation,
 } from "@/app/lib/constants/inventory";
 import {
   copiesForCount,
   expandItemHoldingStack,
   holdingsShareStack,
   ItemHoldingCountError,
+  itemHoldingStackKey,
+  projectInventoryStackRows,
+  readInventoryStackOpen,
+  writeInventoryStackOpen,
+  type InventoryStackOpenStorage,
   type ItemHoldingCopy,
+  type ItemHoldingLayoutMember,
   type ItemHoldingStackMember,
   type StoredItemHoldingStack,
 } from "@/app/lib/itemHolding";
@@ -389,3 +396,188 @@ function slotState(copies: ItemHoldingCopy[]) {
     isEquipped: copy.isEquipped,
   }));
 }
+
+function layoutHolding(
+  partial: Partial<ItemHoldingLayoutMember> &
+    Pick<ItemHoldingLayoutMember, "id">
+): ItemHoldingLayoutMember {
+  return {
+    ...member(partial),
+    item: { name: "Grenade", weight: 1, equipSlotTypes: [] },
+    ...partial,
+  };
+}
+
+function memoryStorage(): InventoryStackOpenStorage {
+  const data = new Map<string, string>();
+  return {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => {
+      data.set(key, value);
+    },
+  };
+}
+
+describe("projectInventoryStackRows", () => {
+  it("groups two identical carried copies into one closed Stack with Qty 2", () => {
+    const rows = projectInventoryStackRows([
+      layoutHolding({ id: "b" }),
+      layoutHolding({ id: "a" }),
+    ]);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: "stack",
+      holdingCount: 2,
+      open: false,
+    });
+  });
+
+  it("shows a single copy as a plain holding row", () => {
+    const rows = projectInventoryStackRows([layoutHolding({ id: "solo" })]);
+    expect(rows).toEqual([
+      { kind: "holding", holding: expect.objectContaining({ id: "solo" }) },
+    ]);
+  });
+
+  it("keeps an equipped, damaged, or nicknamed copy outside the Stack", () => {
+    const rows = projectInventoryStackRows([
+      layoutHolding({ id: "plain-b" }),
+      layoutHolding({ id: "plain-a" }),
+      layoutHolding({ id: "worn", equipSlots: ["HAND"] }),
+      layoutHolding({ id: "broken", status: "BROKEN" }),
+      layoutHolding({ id: "lucky", customName: "Lucky" }),
+    ]);
+
+    expect(
+      rows.map((row) =>
+        row.kind === "stack"
+          ? { kind: "stack", ids: row.holdings.map((holding) => holding.id) }
+          : { kind: "holding", id: row.holding.id }
+      )
+    ).toEqual([
+      { kind: "holding", id: "broken" },
+      { kind: "stack", ids: ["plain-a", "plain-b"] },
+      { kind: "holding", id: "worn" },
+      { kind: "holding", id: "lucky" },
+    ]);
+  });
+
+  it("keeps copies whose only difference is charges in one Stack", () => {
+    const rows = projectInventoryStackRows([
+      layoutHolding({ id: "full", currentUses: 6 }),
+      layoutHolding({ id: "half", currentUses: 2 }),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: "stack", holdingCount: 2 });
+  });
+
+  it("lists Stack copies oldest first and sorts rows alphabetically", () => {
+    const rows = projectInventoryStackRows([
+      layoutHolding({
+        id: "zinc-b",
+        itemId: "zinc",
+        item: { name: "Zinc", weight: 1 },
+      }),
+      layoutHolding({
+        id: "apple",
+        itemId: "apple",
+        item: { name: "Apple", weight: 1 },
+      }),
+      layoutHolding({
+        id: "zinc-a",
+        itemId: "zinc",
+        item: { name: "Zinc", weight: 1 },
+      }),
+    ]);
+
+    expect(rows.map((row) => row.kind)).toEqual(["holding", "stack"]);
+    expect(rows[0]).toMatchObject({
+      kind: "holding",
+      holding: { id: "apple" },
+    });
+    expect(rows[1]).toMatchObject({
+      kind: "stack",
+      holdings: [{ id: "zinc-a" }, { id: "zinc-b" }],
+    });
+  });
+
+  it("shows the total weight of a closed Stack, with worn-gear half weight per copy", () => {
+    const rows = projectInventoryStackRows([
+      layoutHolding({
+        id: "hat-a",
+        item: { name: "Hat", weight: 2, equipSlotTypes: ["HEAD"] },
+      }),
+      layoutHolding({
+        id: "hat-b",
+        item: { name: "Hat", weight: 2, equipSlotTypes: ["HEAD"] },
+      }),
+    ]);
+    expect(rows[0]).toMatchObject({
+      kind: "stack",
+      totalWeightKg: 4,
+    });
+  });
+
+  it("opens a Stack when that key is remembered open", () => {
+    const copies = [layoutHolding({ id: "a" }), layoutHolding({ id: "b" })];
+    const stackKey = itemHoldingStackKey(copies[0]!);
+    const rows = projectInventoryStackRows(copies, {
+      openByKey: { [stackKey]: true },
+    });
+    expect(rows[0]).toMatchObject({ kind: "stack", open: true, stackKey });
+  });
+
+  it("groups Stash copies by the drawer fold", () => {
+    const rows = projectInventoryStackRows([
+      layoutHolding({ id: "b", itemLocation: "Indira's Flat" }),
+      layoutHolding({ id: "a", itemLocation: "indira flat" }),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: "stack",
+      holdingCount: 2,
+      holdings: [{ id: "a" }, { id: "b" }],
+    });
+  });
+
+  it("never stacks mounted or bot-installed copies", () => {
+    const mounted = projectInventoryStackRows([
+      layoutHolding({
+        id: "mount-b",
+        itemLocation: vehicleMountedItemLocation("bike"),
+      }),
+      layoutHolding({
+        id: "mount-a",
+        itemLocation: vehicleMountedItemLocation("bike"),
+      }),
+    ]);
+    expect(mounted.map((row) => row.kind)).toEqual(["holding", "holding"]);
+
+    const installed = projectInventoryStackRows([
+      layoutHolding({
+        id: "install-b",
+        itemLocation: botItemLocation("installed", "scout"),
+      }),
+      layoutHolding({
+        id: "install-a",
+        itemLocation: botItemLocation("installed", "scout"),
+      }),
+    ]);
+    expect(installed.map((row) => row.kind)).toEqual(["holding", "holding"]);
+  });
+});
+
+describe("inventory Stack memory", () => {
+  it("remembers an open Stack for this character and not for another", () => {
+    const storage = memoryStorage();
+    const stackKey = itemHoldingStackKey(layoutHolding({ id: "a" }));
+
+    writeInventoryStackOpen(storage, "ada", stackKey, true);
+
+    expect(readInventoryStackOpen(storage, "ada")).toEqual({
+      [stackKey]: true,
+    });
+    expect(readInventoryStackOpen(storage, "bea")).toEqual({});
+  });
+});

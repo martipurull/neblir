@@ -32,10 +32,18 @@ export type CarriedHoldingRow = HoldingRowShared & {
 type InventoryHoldingRowProps = {
   holding: ItemCharacter;
   locationLabel?: string | null;
+  /** Copy rows inside an open Stack show charges and leave Equip to the item modal. */
+  stackCopy?: boolean;
 } & (
   | { variant: "carried"; row: CarriedHoldingRow }
   | { variant: "stored"; row: HoldingRowShared }
 );
+
+function holdingChargeLabel(holding: ItemCharacter): string | null {
+  const maxUses = holding.item?.maxUses;
+  if (maxUses == null) return null;
+  return `${holding.currentUses ?? 0} / ${maxUses}`;
+}
 
 function inventoryGridClass(variant: "carried" | "stored"): string {
   return variant === "stored" ? STORED_GRID : CARRIED_GRID;
@@ -88,8 +96,10 @@ export function InventoryHoldingRow(props: InventoryHoldingRowProps) {
   const { holding, locationLabel } = props;
   const { onSelectDetail, vehicleNamesById, botNamesById } = props.row;
   const readOnly = props.row.readOnly === true;
+  const stackCopy = props.stackCopy === true;
   const name = holding.customName ?? holding.item?.name ?? "Unknown item";
   const weight = holding.item?.weight;
+  const chargeLabel = stackCopy ? holdingChargeLabel(holding) : null;
   const equippable = holding.item?.equippable === true;
   const operational = isItemInventoryOperational(holding.status);
   const hasEquippedSlots = (holding.equipSlots?.length ?? 0) > 0;
@@ -106,14 +116,22 @@ export function InventoryHoldingRow(props: InventoryHoldingRowProps) {
   return (
     <li className={`${gridClass} items-start py-2.5`}>
       {readOnly ? (
-        <div className="min-w-0 break-words text-sm text-black">
+        <div
+          className={`min-w-0 break-words text-sm text-black ${stackCopy ? "pl-8" : ""}`}
+        >
           <HoldingName name={name} equipSlots={holding.equipSlots} />
+          {chargeLabel ? (
+            <span className="mt-0.5 block text-xs text-black/70">
+              {chargeLabel}
+            </span>
+          ) : null}
         </div>
       ) : (
         <Button
           type="button"
           variant="lightRowHit"
           fullWidth={false}
+          className={stackCopy ? "pl-8" : ""}
           onClick={() => onSelectDetail(holding)}
         >
           <HoldingName
@@ -121,10 +139,15 @@ export function InventoryHoldingRow(props: InventoryHoldingRowProps) {
             equipSlots={holding.equipSlots}
             nameClassName="break-words text-sm text-black"
           />
+          {chargeLabel ? (
+            <span className="mt-0.5 block text-xs text-black/70">
+              {chargeLabel}
+            </span>
+          ) : null}
         </Button>
       )}
       <span className="text-right text-sm tabular-nums text-black">
-        {holding.quantity ?? 1}
+        {stackCopy ? 1 : (holding.quantity ?? 1)}
       </span>
       <span className="text-right text-sm tabular-nums text-black">
         {weight != null ? `${formatWeightKgForDisplay(weight)} kg` : "—"}
@@ -138,7 +161,7 @@ export function InventoryHoldingRow(props: InventoryHoldingRowProps) {
         </span>
       ) : (
         <div className="flex justify-end">
-          {readOnly ? (
+          {readOnly || stackCopy ? (
             <span className="text-xs text-black/50">—</span>
           ) : hasEquippedSlots ? (
             <Button
