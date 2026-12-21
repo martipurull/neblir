@@ -6,6 +6,7 @@ import {
   getInventoryEntryDisplayName,
 } from "@/app/lib/constants/inventory";
 import { formatWeightKgForDisplay } from "@/app/lib/carryWeightUtils";
+import { copyChargeLabel } from "@/app/lib/itemHolding";
 import type { ItemCharacter } from "@/app/lib/types/character";
 import {
   isItemInventoryOperational,
@@ -41,12 +42,6 @@ type InventoryHoldingRowProps = {
   | { variant: "carried"; row: CarriedHoldingRow }
   | { variant: "stored"; row: HoldingRowShared }
 );
-
-function holdingChargeLabel(holding: ItemCharacter): string | null {
-  const maxUses = holding.item?.maxUses;
-  if (maxUses == null) return null;
-  return `${holding.currentUses ?? 0} / ${maxUses}`;
-}
 
 export function inventoryGridClass(variant: "carried" | "stored"): string {
   return variant === "stored" ? STORED_GRID : CARRIED_GRID;
@@ -102,7 +97,7 @@ export function InventoryHoldingRow(props: InventoryHoldingRowProps) {
   const stackCopy = props.stackCopy === true;
   const name = getInventoryEntryDisplayName(holding);
   const weight = holding.item?.weight;
-  const chargeLabel = stackCopy ? holdingChargeLabel(holding) : null;
+  const chargeLabel = stackCopy ? copyChargeLabel(holding) : null;
   const nameBlock = (
     <>
       <HoldingName

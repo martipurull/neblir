@@ -26,6 +26,16 @@ export function copyCountForStack(raw: string, stackSize: number): number {
   return Math.min(parseItemHoldingCountInput(raw), Math.max(1, stackSize));
 }
 
+/** A copy's charges, "current / max", or null when the item has no max uses. */
+export function copyChargeLabel(holding: {
+  currentUses?: number | null;
+  item?: { maxUses?: number | null } | null;
+}): string | null {
+  const maxUses = holding.item?.maxUses;
+  if (maxUses == null) return null;
+  return `${holding.currentUses ?? 0} / ${maxUses}`;
+}
+
 export class ItemHoldingCountError extends Error {
   constructor(message: string) {
     super(message);

@@ -105,9 +105,7 @@ export function VehicleDetailModal({
   const [alreadyRidingWarningOpen, setAlreadyRidingWarningOpen] =
     useState(false);
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
-  const [mountedDetailItemId, setMountedDetailItemId] = useState<string | null>(
-    null
-  );
+  const [itemDetailId, setItemDetailId] = useState<string | null>(null);
   const [passengerId, setPassengerId] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -147,12 +145,12 @@ export function VehicleDetailModal({
   const passengerAtCapacity =
     !entry.driverPresent || occupantCount >= maxPassengers;
 
-  const mountedDetailEntry = useMemo(
+  const itemDetailEntry = useMemo(
     () =>
-      mountedDetailItemId
-        ? (inventory.find((row) => row.id === mountedDetailItemId) ?? null)
+      itemDetailId
+        ? (inventory.find((row) => row.id === itemDetailId) ?? null)
         : null,
-    [inventory, mountedDetailItemId]
+    [inventory, itemDetailId]
   );
 
   const mountedItemCharacterIds = useMemo(() => {
@@ -559,7 +557,7 @@ export function VehicleDetailModal({
           mountedItemCharacterIds={mountedItemCharacterIds}
           busy={busyAction != null}
           runAction={runAction}
-          onOpenItemDetail={setMountedDetailItemId}
+          onOpenItemDetail={setItemDetailId}
         />
 
         <VehicleCargoSection
@@ -571,6 +569,7 @@ export function VehicleDetailModal({
           maxCargoWeightKg={entry.vehicle?.maxCargoWeightKg ?? null}
           busy={busyAction != null}
           runAction={runAction}
+          onOpenItemDetail={setItemDetailId}
         />
 
         <section className="space-y-3 rounded-md border border-white/10 bg-white/5 p-3">
@@ -796,22 +795,22 @@ export function VehicleDetailModal({
         }}
       />
 
-      {mountedDetailEntry ? (
+      {itemDetailEntry ? (
         <ItemDetailModal
-          key={`mounted-item-detail-${mountedDetailEntry.id}`}
-          isOpen={Boolean(mountedDetailEntry)}
-          onClose={() => setMountedDetailItemId(null)}
-          entry={mountedDetailEntry}
+          key={`vehicle-item-detail-${itemDetailEntry.id}`}
+          isOpen={Boolean(itemDetailEntry)}
+          onClose={() => setItemDetailId(null)}
+          entry={itemDetailEntry}
           characterId={characterId}
           gameId={activeGameId}
           mutate={mutateAction}
           resolveGiveRecipients={resolveItemGiveRecipientsAction}
           onEditUniqueItem={
-            mountedDetailEntry.sourceType === "UNIQUE_ITEM" &&
+            itemDetailEntry.sourceType === "UNIQUE_ITEM" &&
             onEditUniqueItemAction
               ? () => {
-                  onEditUniqueItemAction(mountedDetailEntry.itemId);
-                  setMountedDetailItemId(null);
+                  onEditUniqueItemAction(itemDetailEntry.itemId);
+                  setItemDetailId(null);
                 }
               : undefined
           }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/app/components/shared/Button";
+import { StackToggle } from "@/app/components/shared/StackToggle";
 import { formatWeightKgCell } from "@/app/lib/carryWeightUtils";
 import { getInventoryEntryDisplayName } from "@/app/lib/constants/inventory";
 import type { InventoryLayoutRow } from "@/app/lib/itemHolding";
@@ -76,37 +76,22 @@ export function InventoryStackRows(props: InventoryStackRowsProps) {
         if (!first) return null;
         const name = getInventoryEntryDisplayName(first);
         const panelId = `inventory-stack-${props.characterId}-${encodeURIComponent(layoutRow.stackKey)}`;
-        const toggle = () =>
-          props.onToggleStack(layoutRow.stackKey, !layoutRow.open);
 
         return (
           <li key={layoutRow.stackKey} className="list-none">
             <div className={`${gridClass} items-start py-2.5`}>
               <div className="flex min-w-0 items-start gap-2">
-                <Button
-                  type="button"
-                  variant="lightChevronExpand"
-                  fullWidth={false}
-                  aria-expanded={layoutRow.open}
-                  aria-controls={panelId}
-                  aria-label={
-                    layoutRow.open
-                      ? `Collapse ${name}`
-                      : `Expand ${name}, ${layoutRow.holdingCount}`
+                <StackToggle
+                  name={name}
+                  count={layoutRow.holdingCount}
+                  open={layoutRow.open}
+                  panelId={panelId}
+                  onToggle={() =>
+                    props.onToggleStack(layoutRow.stackKey, !layoutRow.open)
                   }
-                  onClick={toggle}
-                >
-                  <span aria-hidden="true">{layoutRow.open ? "▾" : "▸"}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="lightRowHit"
-                  fullWidth={false}
-                  className="min-w-0"
-                  onClick={toggle}
                 >
                   <span className="break-words text-sm text-black">{name}</span>
-                </Button>
+                </StackToggle>
               </div>
               <span className="text-right text-sm tabular-nums text-black">
                 {layoutRow.holdingCount}

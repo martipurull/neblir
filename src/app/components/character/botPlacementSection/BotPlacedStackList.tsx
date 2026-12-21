@@ -2,6 +2,7 @@
 
 import { ItemDetailCopyCountField } from "@/app/components/character/itemDetailModal/ItemDetailCopyCountField";
 import { Button } from "@/app/components/shared/Button";
+import { StackToggle } from "@/app/components/shared/StackToggle";
 import { formatWeightKgCell } from "@/app/lib/carryWeightUtils";
 import { getInventoryEntryDisplayName } from "@/app/lib/constants/inventory";
 import {
@@ -140,32 +141,19 @@ function BotPlacedStack({
     <li className="list-none space-y-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <Button
-            type="button"
-            variant="modalChevronExpand"
-            fullWidth={false}
-            aria-expanded={row.open}
-            aria-controls={panelId}
-            aria-label={
-              row.open
-                ? `Collapse ${name}`
-                : `Expand ${name}, ${row.holdingCount}`
-            }
-            onClick={onToggle}
-          >
-            <span aria-hidden="true">{row.open ? "▾" : "▸"}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="modalListRowHit"
-            fullWidth={false}
-            onClick={onToggle}
+          <StackToggle
+            name={name}
+            count={row.holdingCount}
+            open={row.open}
+            panelId={panelId}
+            onToggle={onToggle}
+            surface="modal"
           >
             <span className="text-sm text-white">{name}</span>
             <span className="block text-xs text-white/60">
               Qty {row.holdingCount} · {formatWeightKgCell(row.totalWeightKg)}
             </span>
-          </Button>
+          </StackToggle>
         </div>
         {!actions.readOnly ? (
           <Button

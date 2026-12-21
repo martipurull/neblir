@@ -6,6 +6,7 @@ import {
 } from "@/app/lib/constants/inventory";
 import {
   copiesForCount,
+  copyChargeLabel,
   copyCountForStack,
   expandItemHoldingStack,
   holdingsShareStack,
@@ -301,6 +302,27 @@ describe("tryCopiesForCount", () => {
       ok: false,
       message: "That copy is no longer in this inventory",
     });
+  });
+});
+
+describe("copyChargeLabel", () => {
+  it("shows a copy's charges against the item's max uses", () => {
+    expect(copyChargeLabel({ currentUses: 2, item: { maxUses: 5 } })).toBe(
+      "2 / 5"
+    );
+  });
+
+  it("counts missing charges as 0", () => {
+    expect(copyChargeLabel({ currentUses: null, item: { maxUses: 3 } })).toBe(
+      "0 / 3"
+    );
+  });
+
+  it("has no label for an item without max uses", () => {
+    expect(copyChargeLabel({ currentUses: 2, item: { maxUses: null } })).toBe(
+      null
+    );
+    expect(copyChargeLabel({ currentUses: 2, item: null })).toBe(null);
   });
 });
 

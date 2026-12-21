@@ -3,6 +3,7 @@
 import { ItemDetailCopyCountField } from "@/app/components/character/itemDetailModal/ItemDetailCopyCountField";
 import { Button } from "@/app/components/shared/Button";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
+import { StackToggle } from "@/app/components/shared/StackToggle";
 import { formatWeightKgCell } from "@/app/lib/carryWeightUtils";
 import {
   getInventoryEntryDisplayName,
@@ -10,6 +11,7 @@ import {
   isItemInVehicleCargo,
 } from "@/app/lib/constants/inventory";
 import {
+  copyChargeLabel,
   copyCountForStack,
   projectInventoryStackRows,
   projectStackPickerChoices,
@@ -39,6 +41,7 @@ type VehicleCargoSectionProps = {
   maxCargoWeightKg: number | null;
   busy: boolean;
   runAction: RunVehicleAction;
+  onOpenItemDetail: (itemCharacterId: string) => void;
 };
 
 type CargoStackRow = Extract<
@@ -46,29 +49,38 @@ type CargoStackRow = Extract<
   { kind: "stack" }
 >;
 
-function CargoCopyRow({
-  holding,
-  stackCopy,
-  busy,
-  onRetrieve,
-}: {
-  holding: ItemCharacter;
-  stackCopy?: boolean;
+type CargoRowActions = {
   busy: boolean;
   onRetrieve: (itemCharacterId: string, count: number) => void;
-}) {
+  onOpenItemDetail: (itemCharacterId: string) => void;
+};
+
+function CargoCopyRow({
+  holding,
+  stackCopy = false,
+  busy,
+  onRetrieve,
+  onOpenItemDetail,
+}: CargoRowActions & { holding: ItemCharacter; stackCopy?: boolean }) {
+  const chargeLabel = stackCopy ? copyChargeLabel(holding) : null;
   return (
     <li
       className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/10 bg-black/20 px-3 py-2 ${stackCopy ? "ml-10" : ""}`}
     >
-      <div className="min-w-0">
-        <div className="font-medium text-white">
+      <Button
+        type="button"
+        variant="modalListRowHit"
+        fullWidth={false}
+        onClick={() => onOpenItemDetail(holding.id)}
+      >
+        <span className="font-medium text-white">
           {getInventoryEntryDisplayName(holding)}
-        </div>
-        <div className="text-xs text-white/60">
+        </span>
+        <span className="block text-xs text-white/60">
           Qty 1 · {formatWeightKgCell(holding.item?.weight ?? 0)}
-        </div>
-      </div>
+          {chargeLabel ? ` · ${chargeLabel}` : null}
+        </span>
+      </Button>
       <Button
         type="button"
         variant="modalPaleOutline"
@@ -82,74 +94,84 @@ function CargoCopyRow({
   );
 }
 
+/** Retrieve a count from an open Stack, oldest copy first. */
+function CargoStackRetrieve({
+  oldestId,
+  stackSize,
+  fieldId,
+  busy,
+  onRetrieve,
+}: Pick<CargoRowActions, "busy" | "onRetrieve"> & {
+  oldestId: string;
+  stackSize: number;
+  fieldId: string;
+}) {
+  const [countDraft, setCountDraft] = useState("1");
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <ItemDetailCopyCountField
+        id={fieldId}
+        stackSize={stackSize}
+        value={countDraft}
+        onChange={setCountDraft}
+        disabled={busy}
+      />
+      <Button
+        type="button"
+        variant="modalPaleOutline"
+        fullWidth={false}
+        disabled={busy}
+        onClick={() =>
+          onRetrieve(oldestId, copyCountForStack(countDraft, stackSize))
+        }
+      >
+        Retrieve
+      </Button>
+    </div>
+  );
+}
+
 function CargoStack({
   row,
   panelId,
-  busy,
   onToggle,
-  onRetrieve,
-}: {
+  ...actions
+}: CargoRowActions & {
   row: CargoStackRow;
   panelId: string;
-  busy: boolean;
   onToggle: () => void;
-  onRetrieve: (itemCharacterId: string, count: number) => void;
 }) {
-  const [countDraft, setCountDraft] = useState("1");
   const oldest = row.holdings[0];
   if (!oldest) return null;
   const name = getInventoryEntryDisplayName(oldest);
-  const count = copyCountForStack(countDraft, row.holdingCount);
 
   return (
     <li className="list-none space-y-2">
       <div className="space-y-3 rounded-md border border-white/10 bg-black/20 px-3 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="modalChevronExpand"
-              fullWidth={false}
-              aria-expanded={row.open}
-              aria-controls={panelId}
-              aria-label={
-                row.open
-                  ? `Collapse ${name}`
-                  : `Expand ${name}, ${row.holdingCount}`
-              }
-              onClick={onToggle}
-            >
-              <span aria-hidden="true">{row.open ? "▾" : "▸"}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="modalListRowHit"
-              fullWidth={false}
-              onClick={onToggle}
-            >
-              <span className="font-medium text-white">{name}</span>
-              <span className="block text-xs text-white/60">
-                Qty {row.holdingCount} · {formatWeightKgCell(row.totalWeightKg)}
-              </span>
-            </Button>
-          </div>
-          <Button
-            type="button"
-            variant="modalPaleOutline"
-            fullWidth={false}
-            disabled={busy}
-            onClick={() => onRetrieve(oldest.id, count)}
+        <div className="flex min-w-0 items-center gap-2">
+          <StackToggle
+            name={name}
+            count={row.holdingCount}
+            open={row.open}
+            panelId={panelId}
+            onToggle={onToggle}
+            surface="modal"
           >
-            Retrieve
-          </Button>
+            <span className="font-medium text-white">{name}</span>
+            <span className="block text-xs text-white/60">
+              Qty {row.holdingCount} · {formatWeightKgCell(row.totalWeightKg)}
+            </span>
+          </StackToggle>
         </div>
-        <ItemDetailCopyCountField
-          id={`${panelId}-retrieve-count`}
-          stackSize={row.holdingCount}
-          value={countDraft}
-          onChange={setCountDraft}
-          disabled={busy}
-        />
+        {row.open ? (
+          <CargoStackRetrieve
+            oldestId={oldest.id}
+            stackSize={row.holdingCount}
+            fieldId={`${panelId}-retrieve-count`}
+            busy={actions.busy}
+            onRetrieve={actions.onRetrieve}
+          />
+        ) : null}
       </div>
       {row.open ? (
         <ul id={panelId} className="space-y-2">
@@ -158,8 +180,7 @@ function CargoStack({
               key={holding.id}
               holding={holding}
               stackCopy
-              busy={busy}
-              onRetrieve={onRetrieve}
+              {...actions}
             />
           ))}
         </ul>
@@ -178,6 +199,7 @@ export function VehicleCargoSection({
   maxCargoWeightKg,
   busy,
   runAction,
+  onOpenItemDetail,
 }: VehicleCargoSectionProps) {
   const [cargoItemId, setCargoItemId] = useState("");
   const [stowCountDraft, setStowCountDraft] = useState("1");
@@ -239,6 +261,7 @@ export function VehicleCargoSection({
                 holding={row.holding}
                 busy={busy}
                 onRetrieve={retrieve}
+                onOpenItemDetail={onOpenItemDetail}
               />
             ) : (
               <CargoStack
@@ -248,6 +271,7 @@ export function VehicleCargoSection({
                 busy={busy}
                 onToggle={() => setInventoryStackOpen(row.stackKey, !row.open)}
                 onRetrieve={retrieve}
+                onOpenItemDetail={onOpenItemDetail}
               />
             )
           )}
