@@ -678,6 +678,44 @@ describe("projectInventoryStackRows", () => {
     ]);
   });
 
+  it("stacks bot cargo and bot-carried copies apart, with a bot-equipped copy as its own row", () => {
+    const rows = projectInventoryStackRows([
+      layoutHolding({
+        id: "c",
+        itemLocation: botItemLocation("cargo", "scout"),
+      }),
+      layoutHolding({
+        id: "a",
+        itemLocation: botItemLocation("cargo", "scout"),
+      }),
+      layoutHolding({
+        id: "e",
+        itemLocation: botItemLocation("carried", "scout"),
+      }),
+      layoutHolding({
+        id: "d",
+        itemLocation: botItemLocation("carried", "scout"),
+      }),
+      layoutHolding({
+        id: "b",
+        itemLocation: botItemLocation("carried", "scout"),
+        botEquipSlots: ["HAND"],
+      }),
+    ]);
+
+    expect(
+      rows.map((row) =>
+        row.kind === "stack"
+          ? { kind: "stack", ids: row.holdings.map((holding) => holding.id) }
+          : { kind: "holding", id: row.holding.id }
+      )
+    ).toEqual([
+      { kind: "stack", ids: ["a", "c"] },
+      { kind: "holding", id: "b" },
+      { kind: "stack", ids: ["d", "e"] },
+    ]);
+  });
+
   it("never stacks mounted or bot-installed copies", () => {
     const mounted = projectInventoryStackRows([
       layoutHolding({

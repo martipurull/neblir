@@ -33,8 +33,12 @@ export type BotPlacement = "installed" | "cargo" | "carried";
 
 export const BOT_ALREADY_ON_BOT_MESSAGE = "That item is already on a bot";
 
-export function botCargoCapacityMessage(maxCargoWeightKg: number): string {
-  return `Stowing this item would exceed cargo capacity (${maxCargoWeightKg} kg)`;
+export function botCargoCapacityMessage(
+  maxCargoWeightKg: number,
+  copyCount: number
+): string {
+  const moved = copyCount === 1 ? "this item" : `${copyCount} copies`;
+  return `Stowing ${moved} would exceed cargo capacity (${maxCargoWeightKg} kg)`;
 }
 
 /** itemLocation value for cargo stowed on a vehicle instance. */

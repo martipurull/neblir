@@ -17,6 +17,7 @@ import {
   botActionRollSchema,
   botActionSchema,
 } from "@/app/lib/types/botAction";
+import { itemHoldingCountSchema } from "@/app/lib/types/item";
 import { weaponDamageTypeSchema } from "@/app/lib/types/weaponDamage";
 
 const attributeBaseSchema = (label: string) =>
@@ -313,7 +314,9 @@ export type BotPlace = z.infer<typeof botPlaceSchema>;
 
 const botPlacedItemSchema = z.object({
   itemCharacterId: z.string(),
-  quantity: z.number().int(),
+  sourceType: z.string(),
+  itemId: z.string(),
+  status: z.string(),
   weightKg: z.number(),
   customName: z.string().nullish(),
   item: z
@@ -341,10 +344,16 @@ export type BotPlacementSummary = {
   carriedWeightKg: number;
 };
 
-export const placeBotItemSchema = z.object({
-  itemCharacterId: z.string().min(1, "Item is required"),
-  place: botPlaceSchema,
-});
+export const placeBotItemSchema = z
+  .object({
+    itemCharacterId: z.string().min(1, "Item is required"),
+    place: botPlaceSchema,
+    count: itemHoldingCountSchema,
+  })
+  .refine((body) => body.place !== "installed" || body.count === 1, {
+    message: "Install takes one copy",
+    path: ["count"],
+  });
 
 export const transferBotHoldingSchema = z.object({
   toCharacterId: z.string().min(1, "Recipient is required"),

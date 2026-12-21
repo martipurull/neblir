@@ -190,7 +190,7 @@ export async function updateCharacterBotHolding(
 export async function placeItemOnCharacterBot(
   characterId: string,
   botCharacterId: string,
-  body: { itemCharacterId: string; place: BotPlace }
+  body: { itemCharacterId: string; place: BotPlace; count: number }
 ): Promise<BotHolding> {
   const response = await fetch(
     `/api/characters/${encodeURIComponent(characterId)}/bots/${encodeURIComponent(botCharacterId)}/placements`,
@@ -248,11 +248,16 @@ export async function equipItemOnCharacterBot(
 export async function returnBotItemToCarried(
   characterId: string,
   botCharacterId: string,
-  itemCharacterId: string
+  itemCharacterId: string,
+  count: number
 ): Promise<BotHolding> {
   const response = await fetch(
     `/api/characters/${encodeURIComponent(characterId)}/bots/${encodeURIComponent(botCharacterId)}/placements/${encodeURIComponent(itemCharacterId)}`,
-    { method: "DELETE" }
+    {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ count }),
+    }
   );
   if (!response.ok) {
     throw new Error(

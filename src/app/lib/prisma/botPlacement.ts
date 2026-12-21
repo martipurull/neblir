@@ -1,7 +1,7 @@
 import {
-  ITEM_LOCATION_CARRIED,
   botCargoCapacityMessage,
   botItemLocation,
+  carriedHoldingWrite,
   isItemCarried,
   parseBotItemLocation,
   parseVehicleCargoItemLocation,
@@ -26,6 +26,11 @@ import {
 } from "@/app/lib/botCarry";
 import { readBotActionList } from "@/app/lib/botActions";
 import { getItemCost } from "@/app/lib/equipUtils";
+import {
+  copiesForCount,
+  ItemHoldingCountError,
+  type ItemHoldingStackMember,
+} from "@/app/lib/itemHolding";
 import type { BotAction } from "@/app/lib/types/botAction";
 import type { BotPlacedItem, BotPlacementSummary } from "@/app/lib/types/bot";
 import { prisma } from "./client";
@@ -54,8 +59,8 @@ export const BOT_HOLDING_MOVE_BLOCKED_MESSAGE =
 type InventoryRow = {
   id: string;
   characterId: string;
+  sourceType: string;
   itemId: string;
-  quantity: number;
   itemLocation: string | null;
   customName: string | null;
   status: string;
@@ -87,20 +92,21 @@ function emptyPlacements(): BotPlacementSummary {
   };
 }
 
-function stackWeightKg(quantity: number, unitWeight: number): number {
-  return quantity * unitWeight;
+function copyWeightKg(entry: HydratedRow): number {
+  return entry.item?.weight ?? 0;
 }
 
 function toPlacedItem(
   entry: HydratedRow,
   includeBotActions: boolean
 ): BotPlacedItem & { storedBotActions: BotAction[] } {
-  const quantity = entry.quantity ?? 1;
-  const unitWeight = entry.item?.weight ?? 0;
+  const unitWeight = copyWeightKg(entry);
   return {
     itemCharacterId: entry.id,
-    quantity,
-    weightKg: stackWeightKg(quantity, unitWeight),
+    sourceType: entry.sourceType,
+    itemId: entry.itemId,
+    status: entry.status,
+    weightKg: unitWeight,
     customName: entry.customName,
     item: entry.item?.id
       ? {
@@ -238,17 +244,34 @@ function installedCapacityMessage(maxInstalledItems: number): string {
   return `This bot can only install ${maxInstalledItems} item${maxInstalledItems === 1 ? "" : "s"}`;
 }
 
-export async function placeItemOnBot(args: {
-  characterId: string;
-  botCharacterId: string;
-  itemCharacterId: string;
-  place: BotPlacement;
-  maxCargoWeightKg: number | null;
-  maxInstalledItems: number | null;
-  maxCarryWeight: number | null;
-}): Promise<void> {
+function installedOverCapMessage(
+  installedCount: number,
+  maxInstalledItems: number
+): string {
+  return `This bot has ${installedCount} installed items, over its cap of ${maxInstalledItems}. Return items before installing another.`;
+}
+
+function botCopiesForCount<T extends ItemHoldingStackMember>(
+  rows: readonly T[],
+  openedId: string,
+  count: number
+): T[] {
+  try {
+    return copiesForCount({ openedId, holdings: rows, count });
+  } catch (error) {
+    if (error instanceof ItemHoldingCountError) {
+      throw new BotPlacementConflictError(error.message);
+    }
+    throw error;
+  }
+}
+
+async function requireBotHolding(
+  characterId: string,
+  botCharacterId: string
+): Promise<void> {
   const holding = await prisma.botCharacter.findFirst({
-    where: { id: args.botCharacterId, characterId: args.characterId },
+    where: { id: botCharacterId, characterId },
   });
   if (!holding) {
     throw new BotPlacementConflictError(
@@ -256,10 +279,49 @@ export async function placeItemOnBot(args: {
       404
     );
   }
+}
 
-  const item = await prisma.itemCharacter.findFirst({
-    where: { id: args.itemCharacterId, characterId: args.characterId },
-  });
+function assertInstallAllowed(
+  item: HydratedRow,
+  installedCount: number,
+  maxInstalledItems: number | null
+): void {
+  if (item.item?.botInstallable !== true) {
+    throw new BotPlacementConflictError(BOT_NOT_INSTALLABLE_MESSAGE);
+  }
+  if (maxInstalledItems == null) return;
+  if (installedCount > maxInstalledItems) {
+    throw new BotPlacementConflictError(
+      installedOverCapMessage(installedCount, maxInstalledItems)
+    );
+  }
+  if (installedCount === maxInstalledItems) {
+    throw new BotPlacementConflictError(
+      installedCapacityMessage(maxInstalledItems)
+    );
+  }
+}
+
+/**
+ * Places the opened copy and, for a count above 1, the oldest other copies in
+ * its Stack. Install always takes one copy. Carry and cargo limits are checked
+ * against the total weight of the copies moved.
+ */
+export async function placeItemOnBot(args: {
+  characterId: string;
+  botCharacterId: string;
+  itemCharacterId: string;
+  place: BotPlacement;
+  count: number;
+  maxCargoWeightKg: number | null;
+  maxInstalledItems: number | null;
+  maxCarryWeight: number | null;
+}): Promise<void> {
+  await requireBotHolding(args.characterId, args.botCharacterId);
+
+  const inventory = await inventoryForCharacters([args.characterId]);
+  const rows = inventory.get(args.characterId) ?? [];
+  const item = rows.find((row) => row.id === args.itemCharacterId);
   if (!item) {
     throw new BotPlacementConflictError(
       "Item not found in this character's inventory",
@@ -285,73 +347,62 @@ export async function placeItemOnBot(args: {
       "Only carried items can be placed on a bot"
     );
   }
-  if (
-    currentPlace?.botCharacterId === args.botCharacterId &&
-    currentPlace.place === args.place
-  ) {
+  if (currentPlace?.place === args.place) {
     throw new BotPlacementConflictError(
       "That item is already in that place on this bot"
     );
   }
 
-  const [hydrated] = (await hydrateItemCharacters([item])) as HydratedRow[];
-  const quantity = item.quantity ?? 1;
-  const unitWeight = hydrated?.item?.weight ?? 0;
-  const incomingWeight = stackWeightKg(quantity, unitWeight);
-
-  const inventory = await inventoryForCharacters([args.characterId]);
-  const rows = inventory.get(args.characterId) ?? [];
   const current = summaryFromRows(args.botCharacterId, rows);
-
   if (args.place === "installed") {
-    if (hydrated?.item?.botInstallable !== true) {
-      throw new BotPlacementConflictError(BOT_NOT_INSTALLABLE_MESSAGE);
-    }
-    if (args.maxInstalledItems != null) {
-      const alreadyInstalled = currentPlace?.place === "installed";
-      const nextCount = current.installedCount + (alreadyInstalled ? 0 : 1);
-      if (nextCount > args.maxInstalledItems) {
-        throw new BotPlacementConflictError(
-          installedCapacityMessage(args.maxInstalledItems)
-        );
-      }
-    }
+    assertInstallAllowed(item, current.installedCount, args.maxInstalledItems);
   }
 
+  const copies =
+    args.place === "installed"
+      ? [item]
+      : botCopiesForCount(rows, item.id, args.count);
+  const incomingWeight = copies.reduce(
+    (sum, copy) => sum + copyWeightKg(copy),
+    0
+  );
+
   if (args.place === "carried") {
-    const alreadyCarried = currentPlace?.place === "carried";
-    const nextWeight =
-      current.carriedWeightKg + (alreadyCarried ? 0 : incomingWeight);
     const effectiveMax = botEffectiveMaxCarry(
       args.maxCarryWeight,
-      current.carriedItems.map((item) => ({
-        botEquipSlots: item.botEquipSlots,
-        itemName: item.item?.name,
+      current.carriedItems.map((placed) => ({
+        botEquipSlots: placed.botEquipSlots,
+        itemName: placed.item?.name,
       }))
     );
-    if (botCarriedLoadRefused(nextWeight, effectiveMax)) {
+    if (
+      botCarriedLoadRefused(
+        current.carriedWeightKg + incomingWeight,
+        effectiveMax
+      )
+    ) {
       throw new BotPlacementConflictError(BOT_CARRY_LIMIT_MESSAGE);
     }
   }
 
-  if (args.place === "cargo" && args.maxCargoWeightKg != null) {
-    const alreadyCargo = currentPlace?.place === "cargo";
-    const nextWeight =
-      current.cargoWeightKg + (alreadyCargo ? 0 : incomingWeight);
-    if (nextWeight > args.maxCargoWeightKg + 1e-9) {
-      throw new BotPlacementConflictError(
-        botCargoCapacityMessage(args.maxCargoWeightKg)
-      );
-    }
+  if (
+    args.place === "cargo" &&
+    args.maxCargoWeightKg != null &&
+    current.cargoWeightKg + incomingWeight > args.maxCargoWeightKg + 1e-9
+  ) {
+    throw new BotPlacementConflictError(
+      botCargoCapacityMessage(args.maxCargoWeightKg, copies.length)
+    );
   }
 
+  const copyIds = copies.map((copy) => copy.id);
   const targetLocation = botItemLocation(args.place, args.botCharacterId);
   await prisma.$transaction(async (tx) => {
     await tx.botInstalledItem.deleteMany({
-      where: { itemCharacterId: item.id },
+      where: { itemCharacterId: { in: copyIds } },
     });
-    await tx.itemCharacter.update({
-      where: { id: item.id },
+    await tx.itemCharacter.updateMany({
+      where: { id: { in: copyIds } },
       data: {
         itemLocation: targetLocation,
         isEquipped: false,
@@ -370,24 +421,22 @@ export async function placeItemOnBot(args: {
   });
 }
 
+/**
+ * Returns the opened copy and, for a count above 1, the oldest other copies in
+ * its Stack on this bot to carried.
+ */
 export async function returnBotItemToCarried(args: {
   characterId: string;
   botCharacterId: string;
   itemCharacterId: string;
+  count: number;
 }): Promise<void> {
-  const holding = await prisma.botCharacter.findFirst({
-    where: { id: args.botCharacterId, characterId: args.characterId },
-  });
-  if (!holding) {
-    throw new BotPlacementConflictError(
-      "Bot holding not found for this character",
-      404
-    );
-  }
+  await requireBotHolding(args.characterId, args.botCharacterId);
 
-  const item = await prisma.itemCharacter.findFirst({
-    where: { id: args.itemCharacterId, characterId: args.characterId },
+  const rows = await prisma.itemCharacter.findMany({
+    where: { characterId: args.characterId },
   });
+  const item = rows.find((row) => row.id === args.itemCharacterId);
   const place = parseBotItemLocation(item?.itemLocation);
   if (!item || place?.botCharacterId !== args.botCharacterId) {
     throw new BotPlacementConflictError(
@@ -396,13 +445,16 @@ export async function returnBotItemToCarried(args: {
     );
   }
 
+  const copyIds = botCopiesForCount(rows, item.id, args.count).map(
+    (copy) => copy.id
+  );
   await prisma.$transaction(async (tx) => {
     await tx.botInstalledItem.deleteMany({
-      where: { itemCharacterId: item.id },
+      where: { itemCharacterId: { in: copyIds } },
     });
-    await tx.itemCharacter.update({
-      where: { id: item.id },
-      data: { itemLocation: ITEM_LOCATION_CARRIED, botEquipSlots: [] },
+    await tx.itemCharacter.updateMany({
+      where: { id: { in: copyIds } },
+      data: { ...carriedHoldingWrite(), botEquipSlots: [] },
     });
   });
 }
@@ -419,15 +471,7 @@ export async function setBotEquip(args: {
   }
   const slot = args.slot === "HAND" ? "HAND" : "BODY";
 
-  const holding = await prisma.botCharacter.findFirst({
-    where: { id: args.botCharacterId, characterId: args.characterId },
-  });
-  if (!holding) {
-    throw new BotPlacementConflictError(
-      "Bot holding not found for this character",
-      404
-    );
-  }
+  await requireBotHolding(args.characterId, args.botCharacterId);
 
   const item = await prisma.itemCharacter.findFirst({
     where: { id: args.itemCharacterId, characterId: args.characterId },

@@ -90,6 +90,7 @@ export const POST = auth(async (request: AuthNextRequest, { params }) => {
       botCharacterId,
       itemCharacterId: parsed.data.itemCharacterId,
       place: parsed.data.place,
+      count: parsed.data.count,
       maxCargoWeightKg: template.maxCargoWeightKg ?? null,
       maxInstalledItems: template.maxInstalledItems ?? null,
       maxCarryWeight: template.maxCarryWeight ?? null,

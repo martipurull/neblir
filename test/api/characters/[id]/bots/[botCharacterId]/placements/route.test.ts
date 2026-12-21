@@ -405,7 +405,6 @@ function addCatalogueItem(
 function addStack(args: {
   id: string;
   itemId: string;
-  quantity?: number;
   itemLocation?: string | null;
   sourceType?: Stack["sourceType"];
   characterId?: string;
@@ -415,7 +414,7 @@ function addStack(args: {
     characterId: args.characterId ?? "char-1",
     itemId: args.itemId,
     sourceType: args.sourceType ?? "GLOBAL_ITEM",
-    quantity: args.quantity ?? 1,
+    quantity: 1,
     itemLocation: args.itemLocation ?? "carried",
     customName: null,
     status: "FUNCTIONAL",
@@ -427,15 +426,38 @@ function addStack(args: {
 
 async function placeOnBot(
   itemCharacterId: string,
-  placeName: "installed" | "cargo" | "carried"
+  placeName: "installed" | "cargo" | "carried",
+  count?: number
 ) {
   const { POST } =
     await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/route");
   return invokeRoute(
     POST,
-    makeAuthedRequest({ itemCharacterId, place: placeName }, "user-1"),
+    makeAuthedRequest({ itemCharacterId, place: placeName, count }, "user-1"),
     makeParams({ id: "char-1", botCharacterId: "hold-1" })
   );
+}
+
+async function returnFromBot(itemCharacterId: string, count?: number) {
+  const { DELETE } =
+    await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/[itemCharacterId]/route");
+  return invokeRoute(
+    DELETE,
+    makeAuthedRequest(count === undefined ? undefined : { count }, "user-1"),
+    makeParams({ id: "char-1", botCharacterId: "hold-1", itemCharacterId })
+  );
+}
+
+function addCopies(
+  ids: string[],
+  itemId: string,
+  itemLocation?: string | null
+) {
+  for (const id of ids) addStack({ id, itemId, itemLocation });
+}
+
+function locationOf(id: string): string | null | undefined {
+  return state.items.find((row) => row.id === id)?.itemLocation;
 }
 
 async function equipOnBot(
@@ -505,44 +527,19 @@ describe("bot placements", () => {
     expect(response.status).toBe(403);
   });
 
-  it("installs, stows, and carries weight without counting it on the character", async () => {
+  it("installs one copy, stows a count of copies, and carries weight without counting it on the character", async () => {
     state.bots.get("bot-1")!.maxCargoWeightKg = 10;
     state.bots.get("bot-1")!.maxInstalledItems = 2;
     addCatalogueItem("servo", 5, true);
     addCatalogueItem("crate", 2, false);
     addCatalogueItem("tool", 1, false);
-    addCatalogueItem("ration", 1, false);
     addStack({ id: "ic-servo", itemId: "servo" });
-    addStack({ id: "ic-crate", itemId: "crate", quantity: 3 });
+    addCopies(["ic-crate-a", "ic-crate-b", "ic-crate-c"], "crate");
     addStack({ id: "ic-tool", itemId: "tool" });
-    addStack({ id: "ic-ration", itemId: "ration" });
 
-    const { POST } =
-      await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/route");
-    const installed = await invokeRoute(
-      POST,
-      makeAuthedRequest(
-        { itemCharacterId: "ic-servo", place: "installed" },
-        "user-1"
-      ),
-      makeParams({ id: "char-1", botCharacterId: "hold-1" })
-    );
-    const cargo = await invokeRoute(
-      POST,
-      makeAuthedRequest(
-        { itemCharacterId: "ic-crate", place: "cargo" },
-        "user-1"
-      ),
-      makeParams({ id: "char-1", botCharacterId: "hold-1" })
-    );
-    const carried = await invokeRoute(
-      POST,
-      makeAuthedRequest(
-        { itemCharacterId: "ic-tool", place: "carried" },
-        "user-1"
-      ),
-      makeParams({ id: "char-1", botCharacterId: "hold-1" })
-    );
+    const installed = await placeOnBot("ic-servo", "installed");
+    const cargo = await placeOnBot("ic-crate-c", "cargo", 2);
+    const carried = await placeOnBot("ic-tool", "carried");
 
     expect(installed.status).toBe(201);
     expect(cargo.status).toBe(201);
@@ -552,22 +549,59 @@ describe("bot placements", () => {
     expect(body.installedItems).toEqual([
       expect.objectContaining({ itemCharacterId: "ic-servo", weightKg: 5 }),
     ]);
-    expect(body.cargoWeightKg).toBe(6);
+    expect(body.cargoWeightKg).toBe(4);
     expect(body.cargoItems).toEqual([
-      expect.objectContaining({ itemCharacterId: "ic-crate", weightKg: 6 }),
+      expect.objectContaining({
+        itemCharacterId: "ic-crate-a",
+        itemId: "crate",
+        sourceType: "GLOBAL_ITEM",
+        status: "FUNCTIONAL",
+        weightKg: 2,
+      }),
+      expect.objectContaining({ itemCharacterId: "ic-crate-c", weightKg: 2 }),
     ]);
     expect(body.carriedWeightKg).toBe(1);
-    expect(body.installedItems[0].weightKg + body.cargoWeightKg).toBe(11);
-    expect(state.items.find((row) => row.id === "ic-servo")?.itemLocation).toBe(
-      "bot-installed:hold-1"
-    );
+    expect(locationOf("ic-crate-c")).toBe("bot-cargo:hold-1");
+    expect(locationOf("ic-crate-a")).toBe("bot-cargo:hold-1");
+    expect(locationOf("ic-crate-b")).toBe("carried");
+    expect(locationOf("ic-servo")).toBe("bot-installed:hold-1");
     expect(state.links).toEqual([
       expect.objectContaining({
         botCharacterId: "hold-1",
         itemCharacterId: "ic-servo",
       }),
     ]);
-    expect(characterCarryKg("char-1")).toBe(1);
+    expect(characterCarryKg("char-1")).toBe(2);
+  });
+
+  it("refuses a count of copies to install, and a count above 99", async () => {
+    addCatalogueItem("servo", 1, true);
+    addCopies(["ic-servo-a", "ic-servo-b"], "servo");
+
+    const twoInstalls = await placeOnBot("ic-servo-a", "installed", 2);
+    expect(twoInstalls.status).toBe(400);
+    expect((await twoInstalls.json()).details).toContain(
+      "Install takes one copy"
+    );
+
+    const tooMany = await placeOnBot("ic-servo-a", "cargo", 100);
+    expect(tooMany.status).toBe(400);
+    expect(locationOf("ic-servo-a")).toBe("carried");
+    expect(locationOf("ic-servo-b")).toBe("carried");
+    expect(state.links).toEqual([]);
+  });
+
+  it("refuses a count larger than the Stack and moves nothing", async () => {
+    addCatalogueItem("crate", 2, false);
+    addCopies(["ic-crate-a", "ic-crate-b"], "crate");
+
+    const response = await placeOnBot("ic-crate-a", "cargo", 3);
+    expect(response.status).toBe(409);
+    expect((await response.json()).message).toBe(
+      "Count is larger than this Stack"
+    );
+    expect(locationOf("ic-crate-a")).toBe("carried");
+    expect(locationOf("ic-crate-b")).toBe("carried");
   });
 
   it("refuses to install an item that is not bot-installable", async () => {
@@ -593,39 +627,93 @@ describe("bot placements", () => {
     expect(state.links).toEqual([]);
   });
 
-  it("refuses cargo past a set max and allows cargo when the max is unset", async () => {
+  it("refuses a count of copies past a set cargo max, and stows a count under it or when the max is unset", async () => {
     addCatalogueItem("crate", 2, false);
-    addStack({ id: "ic-crate", itemId: "crate", quantity: 3 });
+    addCopies(["ic-crate-a", "ic-crate-b", "ic-crate-c"], "crate");
     state.bots.get("bot-1")!.maxCargoWeightKg = 5;
-    const { POST } =
-      await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/route");
-    const refused = await invokeRoute(
-      POST,
-      makeAuthedRequest(
-        { itemCharacterId: "ic-crate", place: "cargo" },
-        "user-1"
-      ),
-      makeParams({ id: "char-1", botCharacterId: "hold-1" })
-    );
+
+    const refused = await placeOnBot("ic-crate-a", "cargo", 3);
     expect(refused.status).toBe(409);
     expect(await refused.json()).toEqual(
       expect.objectContaining({
-        message: "Stowing this item would exceed cargo capacity (5 kg)",
+        message: "Stowing 3 copies would exceed cargo capacity (5 kg)",
       })
     );
-    expect(state.items[0]?.itemLocation).toBe("carried");
+    expect(state.items.map((row) => row.itemLocation)).toEqual([
+      "carried",
+      "carried",
+      "carried",
+    ]);
+
+    const underMax = await placeOnBot("ic-crate-a", "cargo", 2);
+    expect(underMax.status).toBe(201);
+    expect((await underMax.json()).cargoWeightKg).toBe(4);
+
+    const pastMax = await placeOnBot("ic-crate-c", "cargo");
+    expect(pastMax.status).toBe(409);
+    expect((await pastMax.json()).message).toBe(
+      "Stowing this item would exceed cargo capacity (5 kg)"
+    );
 
     state.bots.get("bot-1")!.maxCargoWeightKg = null;
-    const allowed = await invokeRoute(
-      POST,
-      makeAuthedRequest(
-        { itemCharacterId: "ic-crate", place: "cargo" },
-        "user-1"
-      ),
-      makeParams({ id: "char-1", botCharacterId: "hold-1" })
-    );
+    const allowed = await placeOnBot("ic-crate-c", "cargo");
     expect(allowed.status).toBe(201);
     expect((await allowed.json()).cargoWeightKg).toBe(6);
+  });
+
+  it("checks the bot's carry limit against the total weight of the copies moved", async () => {
+    const bot = state.bots.get("bot-1")!;
+    bot.speed = 10;
+    bot.maxCarryWeight = 10;
+    addCatalogueItem("plate", 6, false);
+    addCopies(["ic-plate-a", "ic-plate-b", "ic-plate-c"], "plate");
+
+    const refused = await placeOnBot("ic-plate-a", "carried", 3);
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).message).toBe(
+      "Carried load would pass 150% of max carry"
+    );
+    expect(locationOf("ic-plate-a")).toBe("carried");
+
+    const allowed = await placeOnBot("ic-plate-b", "carried", 2);
+    expect(allowed.status).toBe(201);
+    const body = await allowed.json();
+    expect(body.carriedWeightKg).toBe(12);
+    expect(
+      body.carriedItems.map(
+        (item: { itemCharacterId: string }) => item.itemCharacterId
+      )
+    ).toEqual(["ic-plate-a", "ic-plate-b"]);
+    expect(locationOf("ic-plate-c")).toBe("carried");
+  });
+
+  it("returns a count of copies to carried, the opened copy first and then the oldest", async () => {
+    addCatalogueItem("crate", 2, false);
+    addCopies(
+      ["ic-crate-a", "ic-crate-b", "ic-crate-c"],
+      "crate",
+      "bot-cargo:hold-1"
+    );
+
+    const tooMany = await returnFromBot("ic-crate-c", 4);
+    expect(tooMany.status).toBe(409);
+    expect((await tooMany.json()).message).toBe(
+      "Count is larger than this Stack"
+    );
+    expect(state.items.map((row) => row.itemLocation)).toEqual([
+      "bot-cargo:hold-1",
+      "bot-cargo:hold-1",
+      "bot-cargo:hold-1",
+    ]);
+
+    const returned = await returnFromBot("ic-crate-c", 2);
+    expect(returned.status).toBe(200);
+    expect(locationOf("ic-crate-c")).toBe("carried");
+    expect(locationOf("ic-crate-a")).toBe("carried");
+    expect(locationOf("ic-crate-b")).toBe("bot-cargo:hold-1");
+    expect((await returned.json()).cargoItems).toEqual([
+      expect.objectContaining({ itemCharacterId: "ic-crate-b" }),
+    ]);
   });
 
   it("refuses another install past a set max, including a max of 0", async () => {
@@ -661,7 +749,8 @@ describe("bot placements", () => {
     );
 
     state.bots.get("bot-1")!.maxInstalledItems = 0;
-    state.items.find((row) => row.id === "ic-arm")!.itemLocation = "carried";
+    state.items.find((row) => row.id === "ic-servo")!.itemLocation = "carried";
+    state.links = [];
     const zeroCap = await invokeRoute(
       POST,
       makeAuthedRequest(
@@ -674,6 +763,25 @@ describe("bot placements", () => {
     expect((await zeroCap.json()).message).toBe(
       "This bot can only install 0 items"
     );
+  });
+
+  it("refuses installing while the bot is over its install cap", async () => {
+    addCatalogueItem("servo", 1, true);
+    addCopies(["ic-servo-a", "ic-servo-b"], "servo", "bot-installed:hold-1");
+    state.links.push(
+      { id: "link-a", botCharacterId: "hold-1", itemCharacterId: "ic-servo-a" },
+      { id: "link-b", botCharacterId: "hold-1", itemCharacterId: "ic-servo-b" }
+    );
+    addStack({ id: "ic-servo-c", itemId: "servo" });
+    state.bots.get("bot-1")!.maxInstalledItems = 1;
+
+    const response = await placeOnBot("ic-servo-c", "installed");
+    expect(response.status).toBe(409);
+    expect((await response.json()).message).toBe(
+      "This bot has 2 installed items, over its cap of 1. Return items before installing another."
+    );
+    expect(locationOf("ic-servo-c")).toBe("carried");
+    expect(state.links).toHaveLength(2);
   });
 
   it("refuses an item that is already on a vehicle", async () => {

@@ -10,6 +10,7 @@ import {
   returnBotItemToCarried,
 } from "@/app/lib/prisma/botPlacement";
 import type { AuthNextRequest } from "@/app/lib/types/api";
+import { itemHoldingCountBodySchema } from "@/app/lib/types/item";
 import { auth } from "@/auth";
 import { logger } from "@/logger";
 import { NextResponse } from "next/server";
@@ -46,6 +47,17 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       return errorResponse("This is not one of your characters.", 403);
     }
 
+    const parsed = itemHoldingCountBodySchema.safeParse(
+      await request.json().catch(() => null)
+    );
+    if (!parsed.success) {
+      return errorResponse(
+        "Invalid request body",
+        400,
+        parsed.error.issues.map((issue) => issue.message).join(". ")
+      );
+    }
+
     const holding = await getBotCharacterRow(characterId, botCharacterId);
     if (!holding) {
       return errorResponse("Bot holding not found for this character", 404);
@@ -55,6 +67,7 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       characterId,
       botCharacterId,
       itemCharacterId,
+      count: parsed.data.count,
     });
 
     const template = await resolveHoldingTemplate(holding);
