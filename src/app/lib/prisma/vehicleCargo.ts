@@ -1,6 +1,7 @@
 import {
   BOT_ALREADY_ON_BOT_MESSAGE,
   carriedHoldingWrite,
+  cargoCapacityMessage,
   holdingPlaceWrite,
   isItemInVehicleCargo,
   parseBotItemLocation,
@@ -203,7 +204,7 @@ export async function stowItemAsVehicleCargo(args: {
     );
     if (cargoWeightKg + movedWeightKg > args.maxCargoWeightKg + 1e-9) {
       throw new VehicleCargoConflictError(
-        `Stowing ${copies.length === 1 ? "this item" : `${copies.length} copies`} would exceed cargo capacity (${args.maxCargoWeightKg} kg)`
+        cargoCapacityMessage(args.maxCargoWeightKg, copies.length)
       );
     }
   }

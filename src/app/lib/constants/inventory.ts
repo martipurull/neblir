@@ -33,7 +33,8 @@ export type BotPlacement = "installed" | "cargo" | "carried";
 
 export const BOT_ALREADY_ON_BOT_MESSAGE = "That item is already on a bot";
 
-export function botCargoCapacityMessage(
+/** Refusal when stowing copies in vehicle or bot cargo would pass its max. */
+export function cargoCapacityMessage(
   maxCargoWeightKg: number,
   copyCount: number
 ): string {

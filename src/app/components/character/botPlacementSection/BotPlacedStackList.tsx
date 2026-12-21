@@ -2,7 +2,7 @@
 
 import { ItemDetailCopyCountField } from "@/app/components/character/itemDetailModal/ItemDetailCopyCountField";
 import { Button } from "@/app/components/shared/Button";
-import { formatWeightKgForDisplay } from "@/app/lib/carryWeightUtils";
+import { formatWeightKgCell } from "@/app/lib/carryWeightUtils";
 import { getInventoryEntryDisplayName } from "@/app/lib/constants/inventory";
 import {
   copyCountForStack,
@@ -12,7 +12,7 @@ import {
 } from "@/app/lib/itemHolding";
 import type { BotEquip } from "@/app/lib/types/bot";
 import { useState } from "react";
-import type { BotPlacedStackMember } from "./botPlacedStackMembers";
+import type { BotPlacedStackMember } from "@/app/components/character/botPlacementSection/botPlacedStackMembers";
 
 export type BotEquipSlot = "HAND" | "BODY";
 
@@ -83,7 +83,7 @@ export function BotPlacedCopyRow({
         {getInventoryEntryDisplayName(item)}
         <span className="text-white/50">
           {" "}
-          · {formatWeightKgForDisplay(item.weightKg)} kg
+          · {formatWeightKgCell(item.weightKg)}
         </span>
       </span>
       {!readOnly ? (
@@ -163,8 +163,7 @@ function BotPlacedStack({
           >
             <span className="text-sm text-white">{name}</span>
             <span className="block text-xs text-white/60">
-              Qty {row.holdingCount} ·{" "}
-              {formatWeightKgForDisplay(row.totalWeightKg)} kg
+              Qty {row.holdingCount} · {formatWeightKgCell(row.totalWeightKg)}
             </span>
           </Button>
         </div>

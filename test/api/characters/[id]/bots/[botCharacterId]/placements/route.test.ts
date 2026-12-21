@@ -402,7 +402,7 @@ function addCatalogueItem(
   });
 }
 
-function addStack(args: {
+function addHolding(args: {
   id: string;
   itemId: string;
   itemLocation?: string | null;
@@ -453,7 +453,7 @@ function addCopies(
   itemId: string,
   itemLocation?: string | null
 ) {
-  for (const id of ids) addStack({ id, itemId, itemLocation });
+  for (const id of ids) addHolding({ id, itemId, itemLocation });
 }
 
 function locationOf(id: string): string | null | undefined {
@@ -533,9 +533,9 @@ describe("bot placements", () => {
     addCatalogueItem("servo", 5, true);
     addCatalogueItem("crate", 2, false);
     addCatalogueItem("tool", 1, false);
-    addStack({ id: "ic-servo", itemId: "servo" });
+    addHolding({ id: "ic-servo", itemId: "servo" });
     addCopies(["ic-crate-a", "ic-crate-b", "ic-crate-c"], "crate");
-    addStack({ id: "ic-tool", itemId: "tool" });
+    addHolding({ id: "ic-tool", itemId: "tool" });
 
     const installed = await placeOnBot("ic-servo", "installed");
     const cargo = await placeOnBot("ic-crate-c", "cargo", 2);
@@ -606,7 +606,7 @@ describe("bot placements", () => {
 
   it("refuses to install an item that is not bot-installable", async () => {
     addCatalogueItem("crate", 2, false);
-    addStack({ id: "ic-crate", itemId: "crate" });
+    addHolding({ id: "ic-crate", itemId: "crate" });
     const { POST } =
       await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/route");
     const response = await invokeRoute(
@@ -706,6 +706,13 @@ describe("bot placements", () => {
       "bot-cargo:hold-1",
     ]);
 
+    for (const count of [0, 100, 1.5]) {
+      const refused = await returnFromBot("ic-crate-c", count);
+      expect(refused.status).toBe(400);
+      expect((await refused.json()).message).toBe("Invalid request body");
+    }
+    expect(locationOf("ic-crate-c")).toBe("bot-cargo:hold-1");
+
     const returned = await returnFromBot("ic-crate-c", 2);
     expect(returned.status).toBe(200);
     expect(locationOf("ic-crate-c")).toBe("carried");
@@ -719,8 +726,8 @@ describe("bot placements", () => {
   it("refuses another install past a set max, including a max of 0", async () => {
     addCatalogueItem("servo", 1, true);
     addCatalogueItem("arm", 1, true);
-    addStack({ id: "ic-servo", itemId: "servo" });
-    addStack({ id: "ic-arm", itemId: "arm" });
+    addHolding({ id: "ic-servo", itemId: "servo" });
+    addHolding({ id: "ic-arm", itemId: "arm" });
     state.bots.get("bot-1")!.maxInstalledItems = 1;
     const { POST } =
       await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/route");
@@ -772,7 +779,7 @@ describe("bot placements", () => {
       { id: "link-a", botCharacterId: "hold-1", itemCharacterId: "ic-servo-a" },
       { id: "link-b", botCharacterId: "hold-1", itemCharacterId: "ic-servo-b" }
     );
-    addStack({ id: "ic-servo-c", itemId: "servo" });
+    addHolding({ id: "ic-servo-c", itemId: "servo" });
     state.bots.get("bot-1")!.maxInstalledItems = 1;
 
     const response = await placeOnBot("ic-servo-c", "installed");
@@ -786,12 +793,12 @@ describe("bot placements", () => {
 
   it("refuses an item that is already on a vehicle", async () => {
     addCatalogueItem("servo", 1, true);
-    addStack({
+    addHolding({
       id: "ic-cargo",
       itemId: "servo",
       itemLocation: "vehicle:vc-1",
     });
-    addStack({
+    addHolding({
       id: "ic-mounted",
       itemId: "servo",
       itemLocation: "vehicle-mounted:vc-1",
@@ -816,7 +823,7 @@ describe("bot placements", () => {
 
   it("refuses to remove a holding that still has rows, then removes it once they return", async () => {
     addCatalogueItem("crate", 2, false);
-    addStack({ id: "ic-crate", itemId: "crate" });
+    addHolding({ id: "ic-crate", itemId: "crate" });
     const { POST } =
       await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/route");
     const { DELETE: returnItem } =
@@ -874,7 +881,7 @@ describe("bot placements", () => {
 
   it("refuses to move a holding that still has rows", async () => {
     addCatalogueItem("crate", 2, false);
-    addStack({ id: "ic-crate", itemId: "crate" });
+    addHolding({ id: "ic-crate", itemId: "crate" });
     const { POST: place } =
       await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/route");
     const { POST: move } =
@@ -910,7 +917,7 @@ describe("bot placements", () => {
 
   it("gives a new empty Official or Custom holding and leaves the first holding's items", async () => {
     addCatalogueItem("crate", 2, false);
-    addStack({ id: "ic-crate", itemId: "crate" });
+    addHolding({ id: "ic-crate", itemId: "crate" });
     const { POST: place } =
       await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/route");
     const { POST: addBot, GET } =
@@ -1001,12 +1008,12 @@ describe("bot placements", () => {
       vehicleMountableOverride: null,
       maxUsesOverride: null,
     });
-    addStack({
+    addHolding({
       id: "ic-yes",
       itemId: "uniq-yes",
       sourceType: "UNIQUE_ITEM",
     });
-    addStack({
+    addHolding({
       id: "ic-no",
       itemId: "uniq-no",
       sourceType: "UNIQUE_ITEM",
@@ -1038,8 +1045,8 @@ describe("bot placements", () => {
 
   it("gives an installed copy carried and leaves the giver's other copy in place", async () => {
     addCatalogueItem("servo", 1, true);
-    addStack({ id: "ic-servo", itemId: "servo" });
-    addStack({ id: "ic-servo-b", itemId: "servo" });
+    addHolding({ id: "ic-servo", itemId: "servo" });
+    addHolding({ id: "ic-servo-b", itemId: "servo" });
     const { POST: place } =
       await import("@/app/api/characters/[id]/bots/[botCharacterId]/placements/route");
     const { POST: transfer } =
@@ -1192,7 +1199,7 @@ describe("bot placements", () => {
 
   it("returns a placed row to carried, and refuses when the caller or the row is wrong", async () => {
     addCatalogueItem("crate", 2, false);
-    addStack({
+    addHolding({
       id: "ic-crate",
       itemId: "crate",
       itemLocation: "bot-cargo:hold-1",
@@ -1244,7 +1251,7 @@ describe("bot placements", () => {
 
   it("delivers a gift carried when the recipient already has that item placed", async () => {
     addCatalogueItem("servo", 1, true);
-    addStack({ id: "ic-giver", itemId: "servo" });
+    addHolding({ id: "ic-giver", itemId: "servo" });
     state.holdings.push({
       id: "hold-2",
       characterId: "char-2",
@@ -1255,7 +1262,7 @@ describe("bot placements", () => {
       customName: null,
       notes: null,
     });
-    addStack({
+    addHolding({
       id: "ic-recipient",
       itemId: "servo",
       characterId: "char-2",
@@ -1314,7 +1321,7 @@ describe("bot placements", () => {
     bot.weight = 400;
     bot.heightMetres = 1.8;
     addCatalogueItem("light", 5, false);
-    addStack({ id: "ic-light", itemId: "light" });
+    addHolding({ id: "ic-light", itemId: "light" });
 
     const response = await placeOnBot("ic-light", "carried");
     expect(response.status).toBe(201);
@@ -1333,8 +1340,8 @@ describe("bot placements", () => {
     bot.maxCarryWeight = 10;
     addCatalogueItem("mid", 6, false);
     addCatalogueItem("near", 8, false);
-    addStack({ id: "ic-mid", itemId: "mid" });
-    addStack({ id: "ic-near", itemId: "near" });
+    addHolding({ id: "ic-mid", itemId: "mid" });
+    addHolding({ id: "ic-near", itemId: "near" });
 
     const through75 = await placeOnBot("ic-mid", "carried");
     expect(through75.status).toBe(201);
@@ -1354,8 +1361,8 @@ describe("bot placements", () => {
     bot.maxCarryWeight = 10;
     addCatalogueItem("load", 15, false);
     addCatalogueItem("crate", 20, false);
-    addStack({ id: "ic-load", itemId: "load" });
-    addStack({ id: "ic-crate", itemId: "crate" });
+    addHolding({ id: "ic-load", itemId: "load" });
+    addHolding({ id: "ic-crate", itemId: "crate" });
 
     const loaded = await placeOnBot("ic-load", "carried");
     expect(loaded.status).toBe(201);
@@ -1375,7 +1382,7 @@ describe("bot placements", () => {
     bot.speed = 1;
     bot.maxCarryWeight = 10;
     addCatalogueItem("mid", 6, false);
-    addStack({ id: "ic-mid", itemId: "mid" });
+    addHolding({ id: "ic-mid", itemId: "mid" });
 
     const response = await placeOnBot("ic-mid", "carried");
     expect(response.status).toBe(201);
@@ -1387,7 +1394,7 @@ describe("bot placements", () => {
     bot.speed = 10;
     bot.maxCarryWeight = 10;
     addCatalogueItem("limit", 16, false);
-    addStack({ id: "ic-limit", itemId: "limit" });
+    addHolding({ id: "ic-limit", itemId: "limit" });
 
     const response = await placeOnBot("ic-limit", "carried");
     expect(response.status).toBe(409);
@@ -1408,8 +1415,8 @@ describe("bot placements", () => {
       equipSlotTypes: ["BODY"],
     });
     addCatalogueItem("load", 15, false);
-    addStack({ id: "ic-pack", itemId: "pack" });
-    addStack({ id: "ic-load", itemId: "load" });
+    addHolding({ id: "ic-pack", itemId: "pack" });
+    addHolding({ id: "ic-load", itemId: "load" });
 
     expect((await placeOnBot("ic-pack", "carried")).status).toBe(201);
     const equipped = await equipOnBot("ic-pack", "equip", "BODY");
@@ -1437,9 +1444,9 @@ describe("bot placements", () => {
       equipSlotCost: 0,
       equipSlotTypes: ["HAND"],
     });
-    addStack({ id: "ic-rifle", itemId: "rifle" });
-    addStack({ id: "ic-knife", itemId: "knife" });
-    addStack({ id: "ic-token", itemId: "token" });
+    addHolding({ id: "ic-rifle", itemId: "rifle" });
+    addHolding({ id: "ic-knife", itemId: "knife" });
+    addHolding({ id: "ic-token", itemId: "token" });
 
     expect((await placeOnBot("ic-rifle", "carried")).status).toBe(201);
     expect((await placeOnBot("ic-knife", "carried")).status).toBe(201);
@@ -1476,9 +1483,9 @@ describe("bot placements", () => {
     addCatalogueItem("knife", 1, false, { equipSlotTypes: ["HAND"] });
     addCatalogueItem("dagger", 1, false, { equipSlotTypes: ["HAND"] });
     addCatalogueItem("shiv", 1, false, { equipSlotTypes: ["HAND"] });
-    addStack({ id: "ic-knife", itemId: "knife" });
-    addStack({ id: "ic-dagger", itemId: "dagger" });
-    addStack({ id: "ic-shiv", itemId: "shiv" });
+    addHolding({ id: "ic-knife", itemId: "knife" });
+    addHolding({ id: "ic-dagger", itemId: "dagger" });
+    addHolding({ id: "ic-shiv", itemId: "shiv" });
     expect((await placeOnBot("ic-knife", "carried")).status).toBe(201);
     expect((await placeOnBot("ic-dagger", "carried")).status).toBe(201);
     expect((await placeOnBot("ic-shiv", "carried")).status).toBe(201);
@@ -1499,8 +1506,8 @@ describe("bot placements", () => {
     bot.maxCarryWeight = 100;
     addCatalogueItem("coat", 1, false, { equipSlotTypes: ["BODY"] });
     addCatalogueItem("vest", 1, false, { equipSlotTypes: ["BODY"] });
-    addStack({ id: "ic-coat", itemId: "coat" });
-    addStack({ id: "ic-vest", itemId: "vest" });
+    addHolding({ id: "ic-coat", itemId: "coat" });
+    addHolding({ id: "ic-vest", itemId: "vest" });
     expect((await placeOnBot("ic-coat", "carried")).status).toBe(201);
     expect((await placeOnBot("ic-vest", "carried")).status).toBe(201);
     expect((await equipOnBot("ic-coat", "equip", "BODY")).status).toBe(200);
@@ -1519,7 +1526,7 @@ describe("bot placements", () => {
     addCatalogueItem("boot", 1, false, {
       equipSlotTypes: ["FOOT", "HEAD", "BRAIN"],
     });
-    addStack({ id: "ic-boot", itemId: "boot" });
+    addHolding({ id: "ic-boot", itemId: "boot" });
     expect((await placeOnBot("ic-boot", "carried")).status).toBe(201);
 
     for (const slot of ["FOOT", "HEAD", "BRAIN"] as const) {
@@ -1538,7 +1545,7 @@ describe("bot placements", () => {
     const bot = state.bots.get("bot-1")!;
     bot.maxCarryWeight = 100;
     addCatalogueItem("knife", 1, false, { equipSlotTypes: ["HAND"] });
-    addStack({ id: "ic-knife", itemId: "knife" });
+    addHolding({ id: "ic-knife", itemId: "knife" });
 
     const carriedByCharacter = await equipOnBot("ic-knife", "equip", "HAND");
     expect(carriedByCharacter.status).toBe(409);
@@ -1564,8 +1571,8 @@ describe("bot placements", () => {
     bot.maxInstalledItems = 2;
     addCatalogueItem("rifle", 1, true, { equipSlotTypes: ["HAND"] });
     addCatalogueItem("coat", 1, false, { equipSlotTypes: ["BODY"] });
-    addStack({ id: "ic-rifle", itemId: "rifle" });
-    addStack({ id: "ic-coat", itemId: "coat" });
+    addHolding({ id: "ic-rifle", itemId: "rifle" });
+    addHolding({ id: "ic-coat", itemId: "coat" });
     expect((await placeOnBot("ic-rifle", "carried")).status).toBe(201);
     expect((await placeOnBot("ic-coat", "carried")).status).toBe(201);
     expect((await equipOnBot("ic-rifle", "equip", "HAND")).status).toBe(200);

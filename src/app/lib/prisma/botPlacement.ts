@@ -1,5 +1,5 @@
 import {
-  botCargoCapacityMessage,
+  cargoCapacityMessage,
   botItemLocation,
   carriedHoldingWrite,
   isItemCarried,
@@ -27,8 +27,7 @@ import {
 import { readBotActionList } from "@/app/lib/botActions";
 import { getItemCost } from "@/app/lib/equipUtils";
 import {
-  copiesForCount,
-  ItemHoldingCountError,
+  tryCopiesForCount,
   type ItemHoldingStackMember,
 } from "@/app/lib/itemHolding";
 import type { BotAction } from "@/app/lib/types/botAction";
@@ -256,14 +255,9 @@ function botCopiesForCount<T extends ItemHoldingStackMember>(
   openedId: string,
   count: number
 ): T[] {
-  try {
-    return copiesForCount({ openedId, holdings: rows, count });
-  } catch (error) {
-    if (error instanceof ItemHoldingCountError) {
-      throw new BotPlacementConflictError(error.message);
-    }
-    throw error;
-  }
+  const result = tryCopiesForCount({ openedId, holdings: rows, count });
+  if (!result.ok) throw new BotPlacementConflictError(result.message);
+  return result.copies;
 }
 
 async function requireBotHolding(
@@ -391,7 +385,7 @@ export async function placeItemOnBot(args: {
     current.cargoWeightKg + incomingWeight > args.maxCargoWeightKg + 1e-9
   ) {
     throw new BotPlacementConflictError(
-      botCargoCapacityMessage(args.maxCargoWeightKg, copies.length)
+      cargoCapacityMessage(args.maxCargoWeightKg, copies.length)
     );
   }
 

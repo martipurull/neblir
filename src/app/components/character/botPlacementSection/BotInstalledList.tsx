@@ -1,7 +1,7 @@
 "use client";
 
-import { BotPlacedCopyRow } from "./BotPlacedStackList";
-import type { BotPlacedStackMember } from "./botPlacedStackMembers";
+import { BotPlacedCopyRow } from "@/app/components/character/botPlacementSection/BotPlacedStackList";
+import type { BotPlacedStackMember } from "@/app/components/character/botPlacementSection/botPlacedStackMembers";
 
 /** Installed copies, one row each, against the install cap. */
 export function BotInstalledList({
