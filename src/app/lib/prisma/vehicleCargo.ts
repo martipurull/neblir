@@ -7,6 +7,11 @@ import {
   vehicleCargoItemLocation,
 } from "@/app/lib/constants/inventory";
 import { getInventoryEntryCarriedWeight } from "@/app/lib/carryWeightUtils";
+import {
+  copiesForCount,
+  ItemHoldingCountError,
+  type ItemHoldingStackMember,
+} from "@/app/lib/itemHolding";
 import type { VehicleCargoItem } from "@/app/lib/types/vehicle";
 import { prisma } from "./client";
 import {
@@ -113,17 +118,27 @@ export async function listCargoForVehicles(
   return result;
 }
 
-export async function stowItemAsVehicleCargo(args: {
-  ownerCharacterId: string;
-  vehicleCharacterId: string;
-  itemCharacterId: string;
-  maxCargoWeightKg: number | null | undefined;
-}): Promise<VehicleCargoItem> {
+function cargoCopiesForCount<T extends ItemHoldingStackMember>(
+  holdings: readonly T[],
+  openedId: string,
+  count: number
+): T[] {
+  try {
+    return copiesForCount({ openedId, holdings, count });
+  } catch (error) {
+    if (error instanceof ItemHoldingCountError) {
+      throw new VehicleCargoConflictError(error.message);
+    }
+    throw error;
+  }
+}
+
+async function requireOwnedVehicle(
+  vehicleCharacterId: string,
+  ownerCharacterId: string
+): Promise<void> {
   const vehicle = await prisma.vehicleCharacter.findFirst({
-    where: {
-      id: args.vehicleCharacterId,
-      characterId: args.ownerCharacterId,
-    },
+    where: { id: vehicleCharacterId, characterId: ownerCharacterId },
   });
   if (!vehicle) {
     throw new VehicleCargoConflictError(
@@ -131,10 +146,25 @@ export async function stowItemAsVehicleCargo(args: {
       404
     );
   }
+}
 
-  const item = await prisma.itemCharacter.findFirst({
-    where: { id: args.itemCharacterId, characterId: args.ownerCharacterId },
+/**
+ * Stows the opened copy and, for a count above 1, the oldest other copies in
+ * its Stack. Capacity is checked against the total weight of the copies moved.
+ */
+export async function stowItemAsVehicleCargo(args: {
+  ownerCharacterId: string;
+  vehicleCharacterId: string;
+  itemCharacterId: string;
+  count: number;
+  maxCargoWeightKg: number | null | undefined;
+}): Promise<void> {
+  await requireOwnedVehicle(args.vehicleCharacterId, args.ownerCharacterId);
+
+  const holdings = await prisma.itemCharacter.findMany({
+    where: { characterId: args.ownerCharacterId },
   });
+  const item = holdings.find((row) => row.id === args.itemCharacterId);
   if (!item) {
     throw new VehicleCargoConflictError(
       "Item not found in this character's inventory",
@@ -160,80 +190,76 @@ export async function stowItemAsVehicleCargo(args: {
     );
   }
 
-  const [hydrated] = await hydrateItemCharacters([item]);
-  const itemWeight = getInventoryEntryCarriedWeight({
-    ...hydrated,
-    // Cargo weight uses full stack weight, not worn relief.
-    equipSlots: [],
-  });
+  const copies = cargoCopiesForCount(holdings, item.id, args.count);
 
   if (args.maxCargoWeightKg != null) {
-    const { cargoWeightKg } = await listCargoForVehicle(
-      args.vehicleCharacterId,
-      args.ownerCharacterId
+    const cargoRows = holdings.filter((row) =>
+      isItemInVehicleCargo(row, args.vehicleCharacterId)
     );
-    if (cargoWeightKg + itemWeight > args.maxCargoWeightKg + 1e-9) {
+    const hydrated = await hydrateItemCharacters([...cargoRows, ...copies]);
+    const { cargoWeightKg } = cargoFromHydratedHoldings(
+      hydrated.slice(0, cargoRows.length)
+    );
+    const movedWeightKg = hydrated.slice(cargoRows.length).reduce(
+      (sum, copy) =>
+        sum +
+        // Cargo weight is full weight, without worn relief.
+        getInventoryEntryCarriedWeight({ ...copy, equipSlots: [] }),
+      0
+    );
+    if (cargoWeightKg + movedWeightKg > args.maxCargoWeightKg + 1e-9) {
       throw new VehicleCargoConflictError(
-        `Stowing this item would exceed cargo capacity (${args.maxCargoWeightKg} kg)`
+        `Stowing ${copies.length === 1 ? "this item" : `${copies.length} copies`} would exceed cargo capacity (${args.maxCargoWeightKg} kg)`
       );
     }
   }
 
-  await prisma.itemCharacter.update({
-    where: { id: item.id },
-    data: {
-      ...holdingPlaceWrite(targetLocation, null),
-      isEquipped: false,
-      equipSlots: [],
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.itemCharacter.updateMany({
+      where: { id: { in: copies.map((copy) => copy.id) } },
+      data: {
+        ...holdingPlaceWrite(targetLocation, null),
+        isEquipped: false,
+        equipSlots: [],
+      },
+    });
   });
-
-  const [updated] = await hydrateItemCharacters([
-    {
-      ...item,
-      itemLocation: targetLocation,
-      isEquipped: false,
-      equipSlots: [],
-    },
-  ]);
-  return toCargoItem(updated);
 }
 
+/**
+ * Returns the opened cargo copy and, for a count above 1, the oldest other
+ * copies in its Stack to carried.
+ */
 export async function retrieveItemFromVehicleCargo(args: {
   ownerCharacterId: string;
   vehicleCharacterId: string;
   itemCharacterId: string;
+  count: number;
 }): Promise<void> {
-  const vehicle = await prisma.vehicleCharacter.findFirst({
-    where: {
-      id: args.vehicleCharacterId,
-      characterId: args.ownerCharacterId,
-    },
-  });
-  if (!vehicle) {
-    throw new VehicleCargoConflictError(
-      "Vehicle not found for this character",
-      404
-    );
-  }
+  await requireOwnedVehicle(args.vehicleCharacterId, args.ownerCharacterId);
 
-  const location = vehicleCargoItemLocation(args.vehicleCharacterId);
-  const item = await prisma.itemCharacter.findFirst({
+  const cargoRows = await prisma.itemCharacter.findMany({
     where: {
-      id: args.itemCharacterId,
       characterId: args.ownerCharacterId,
-      itemLocation: location,
+      itemLocation: vehicleCargoItemLocation(args.vehicleCharacterId),
     },
   });
-  if (!item) {
+  if (!cargoRows.some((row) => row.id === args.itemCharacterId)) {
     throw new VehicleCargoConflictError(
       "Cargo item not found on this vehicle",
       404
     );
   }
+  const copies = cargoCopiesForCount(
+    cargoRows,
+    args.itemCharacterId,
+    args.count
+  );
 
-  await prisma.itemCharacter.update({
-    where: { id: item.id },
-    data: carriedHoldingWrite(),
+  await prisma.$transaction(async (tx) => {
+    await tx.itemCharacter.updateMany({
+      where: { id: { in: copies.map((copy) => copy.id) } },
+      data: carriedHoldingWrite(),
+    });
   });
 }

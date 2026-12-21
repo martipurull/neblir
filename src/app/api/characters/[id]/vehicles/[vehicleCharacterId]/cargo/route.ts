@@ -97,6 +97,7 @@ export const POST = auth(async (request: AuthNextRequest, { params }) => {
       ownerCharacterId: characterId,
       vehicleCharacterId,
       itemCharacterId: parsed.data.itemCharacterId,
+      count: parsed.data.count,
       maxCargoWeightKg: resolved?.maxCargoWeightKg,
     });
 

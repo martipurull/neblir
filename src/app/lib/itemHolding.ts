@@ -169,18 +169,8 @@ export function itemHoldingStackKey(
   ].join("\0");
 }
 
-function holdingMayJoinInventoryCardStack(
-  holding: ItemHoldingStackMember
-): boolean {
-  if (occupiesSlot(holding)) return false;
-  const location = holding.itemLocation;
-  if (isMountedOrInstalled(location)) return false;
-  if (isItemCarried({ itemLocation: location })) return true;
-  const trimmed = location?.trim() ?? "";
-  if (isVehicleItemLocation(trimmed) || parseBotItemLocation(trimmed)) {
-    return false;
-  }
-  return true;
+function holdingMayJoinStack(holding: ItemHoldingStackMember): boolean {
+  return !occupiesSlot(holding) && !isMountedOrInstalled(holding.itemLocation);
 }
 
 function rowAnchorHolding<T extends ItemHoldingLayoutMember>(
@@ -242,7 +232,7 @@ export function projectInventoryStackRows<T extends ItemHoldingLayoutMember>(
   const singles: T[] = [];
 
   for (const holding of holdings) {
-    if (!holdingMayJoinInventoryCardStack(holding)) {
+    if (!holdingMayJoinStack(holding)) {
       singles.push(holding);
       continue;
     }
@@ -279,10 +269,11 @@ export function projectInventoryStackRows<T extends ItemHoldingLayoutMember>(
 }
 
 /**
- * Equip slot picker choices: one option per Stack, labelled with its count,
- * and a single copy as its own option. Choosing a Stack equips its oldest copy.
+ * Picker choices (Equip slot, Mount item, Stow as cargo): one option per Stack,
+ * labelled with its count, and a single copy as its own option. Choosing a
+ * Stack acts on its oldest copy.
  */
-export function projectEquipPickerChoices<T extends ItemHoldingLayoutMember>(
+export function projectStackPickerChoices<T extends ItemHoldingLayoutMember>(
   holdings: readonly T[]
 ): EquipPickerChoice<T>[] {
   return projectInventoryStackRows(holdings).flatMap((row) => {
@@ -313,13 +304,7 @@ export function holdingsShareStack(
   left: ItemHoldingStackMember,
   right: ItemHoldingStackMember
 ): boolean {
-  if (occupiesSlot(left) || occupiesSlot(right)) return false;
-  if (
-    isMountedOrInstalled(left.itemLocation) ||
-    isMountedOrInstalled(right.itemLocation)
-  ) {
-    return false;
-  }
+  if (!holdingMayJoinStack(left) || !holdingMayJoinStack(right)) return false;
   return itemHoldingStackKey(left) === itemHoldingStackKey(right);
 }
 

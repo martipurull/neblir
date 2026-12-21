@@ -8,7 +8,9 @@ import {
   statusClassName,
   VEHICLE_STATUS_LABELS,
 } from "@/app/components/character/vehicleDetailModal/VehicleDetailStatRows";
+import { VehicleCargoSection } from "@/app/components/character/vehicleDetailModal/VehicleCargoSection";
 import { VehicleHoldingEditor } from "@/app/components/character/vehicleDetailModal/VehicleHoldingEditor";
+import { VehicleMountedItemsSection } from "@/app/components/character/vehicleDetailModal/VehicleMountedItemsSection";
 import { Button } from "@/app/components/shared/Button";
 import { Checkbox } from "@/app/components/shared/Checkbox";
 import { DangerConfirmModal } from "@/app/components/shared/DangerConfirmModal";
@@ -33,17 +35,11 @@ import {
   VEHICLE_TRAVEL_SPEED_HELP,
   VEHICLE_TRAVEL_SPEED_LABEL,
 } from "@/app/lib/constants/vehicleFields";
-import { isItemCarried } from "@/app/lib/constants/inventory";
-import { isItemInventoryOperational } from "@/app/lib/types/item";
 import { getDerivedVehicleStatus } from "@/app/lib/vehicleReadiness";
 import {
   addCharacterVehiclePassenger,
-  attachCharacterVehicleMountedItem,
   deleteCharacterVehicleEntry,
-  detachCharacterVehicleMountedItem,
   removeCharacterVehiclePassenger,
-  retrieveCharacterVehicleCargo,
-  stowCharacterVehicleCargo,
   transferCharacterVehicle,
   updateCharacterActiveVehicle,
   updateCharacterVehicleEntry,
@@ -109,12 +105,9 @@ export function VehicleDetailModal({
   const [alreadyRidingWarningOpen, setAlreadyRidingWarningOpen] =
     useState(false);
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
-  const [mountItemId, setMountItemId] = useState("");
-  const [mountStatHint, setMountStatHint] = useState<string | null>(null);
   const [mountedDetailItemId, setMountedDetailItemId] = useState<string | null>(
     null
   );
-  const [cargoItemId, setCargoItemId] = useState("");
   const [passengerId, setPassengerId] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -144,35 +137,12 @@ export function VehicleDetailModal({
     () => entry.mountedItems ?? [],
     [entry.mountedItems]
   );
-  const mountedItemImageEntries = useMemo(
-    () =>
-      mountedItems.map((mount) => {
-        const inventoryEntry = inventory.find(
-          (row) => row.id === mount.itemCharacterId
-        );
-        return {
-          id: mount.itemCharacterId,
-          imageKey:
-            inventoryEntry?.item?.imageKey ??
-            mount.itemCharacter?.item?.imageKey ??
-            null,
-        };
-      }),
-    [inventory, mountedItems]
-  );
-  const mountedItemImageUrls = useImageUrls(mountedItemImageEntries);
-  const cargoItems = useMemo(() => entry.cargoItems ?? [], [entry.cargoItems]);
   const passengers = useMemo(() => entry.passengers ?? [], [entry.passengers]);
   const passengerCharacterIds = useMemo(
     () => entry.passengerCharacterIds ?? [],
     [entry.passengerCharacterIds]
   );
-  const maxMountedItems = entry.vehicle?.maxMountedItems ?? null;
-  const maxCargoWeightKg = entry.vehicle?.maxCargoWeightKg ?? null;
   const maxPassengers = entry.vehicle?.maxPassengers ?? 1;
-  const mountAtCapacity =
-    maxMountedItems != null && mountedItems.length >= maxMountedItems;
-  const cargoWeightKg = entry.cargoWeightKg ?? 0;
   const occupantCount = entry.occupantCount ?? 0;
   const passengerAtCapacity =
     !entry.driverPresent || occupantCount >= maxPassengers;
@@ -192,43 +162,6 @@ export function VehicleDetailModal({
     }
     return ids;
   }, [allMountedItemCharacterIds, mountedItems]);
-
-  const mountableInventoryOptions: SelectDropdownOption[] = useMemo(() => {
-    return inventory
-      .filter(
-        (row) =>
-          isItemCarried(row) &&
-          isItemInventoryOperational(row.status) &&
-          row.item?.vehicleMountable === true &&
-          !mountedItemCharacterIds.has(row.id)
-      )
-      .map((row) => ({
-        value: row.id,
-        label:
-          row.customName?.trim() ?? row.item?.name?.trim() ?? "Unknown item",
-      }))
-      .sort((a, b) =>
-        a.label.localeCompare(b.label, undefined, { sensitivity: "base" })
-      );
-  }, [inventory, mountedItemCharacterIds]);
-
-  const stowableCargoOptions: SelectDropdownOption[] = useMemo(() => {
-    return inventory
-      .filter(
-        (row) =>
-          isItemCarried(row) &&
-          isItemInventoryOperational(row.status) &&
-          !mountedItemCharacterIds.has(row.id)
-      )
-      .map((row) => ({
-        value: row.id,
-        label:
-          row.customName?.trim() ?? row.item?.name?.trim() ?? "Unknown item",
-      }))
-      .sort((a, b) =>
-        a.label.localeCompare(b.label, undefined, { sensitivity: "base" })
-      );
-  }, [inventory, mountedItemCharacterIds]);
 
   const passengerOptions: SelectDropdownOption[] = useMemo(
     () =>
@@ -619,250 +552,26 @@ export function VehicleDetailModal({
           </Button>
         </section>
 
-        <section className="space-y-3 rounded-md border border-white/10 bg-white/5 p-3">
-          <div>
-            <div className="font-medium text-white">Mounted items</div>
-            <p className="text-xs text-white/65">
-              Only items marked as vehicle-mountable can be attached. Ownership
-              stays with the character. Mounted items move to Stored under this
-              vehicle and no longer count toward carried weight; equipped items
-              are unequipped when mounted. Mounted parts do not auto-change
-              vehicle stats — edit a unique vehicle to apply their effects.
-              {maxMountedItems != null
-                ? ` Capacity: ${mountedItems.length}/${maxMountedItems}.`
-                : null}
-            </p>
-            {mountStatHint ? (
-              <p className="mt-2 text-xs text-neblirWarning-200">
-                {mountStatHint}
-              </p>
-            ) : null}
-          </div>
+        <VehicleMountedItemsSection
+          characterId={characterId}
+          entry={entry}
+          inventory={inventory}
+          mountedItemCharacterIds={mountedItemCharacterIds}
+          busy={busyAction != null}
+          runAction={runAction}
+          onOpenItemDetail={setMountedDetailItemId}
+        />
 
-          {mountedItems.length > 0 ? (
-            <ul className="space-y-2">
-              {mountedItems.map((mount) => {
-                const label =
-                  mount.itemCharacter?.customName?.trim() ??
-                  mount.itemCharacter?.item?.name?.trim() ??
-                  "Unknown item";
-                const inventoryEntry = inventory.find(
-                  (row) => row.id === mount.itemCharacterId
-                );
-                const mountImageKey =
-                  inventoryEntry?.item?.imageKey ??
-                  mount.itemCharacter?.item?.imageKey ??
-                  null;
-                const mountImageUrl =
-                  mountedItemImageUrls[mount.itemCharacterId];
-                return (
-                  <li
-                    key={mount.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/10 bg-black/20 px-3 py-2"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md border border-white/15 bg-white/5">
-                        {mountImageKey && mountImageUrl ? (
-                          <SignedRemoteImage
-                            src={mountImageUrl}
-                            imageKey={mountImageKey}
-                            alt=""
-                            width={48}
-                            height={48}
-                            className="h-12 w-12 object-cover object-center"
-                          />
-                        ) : (
-                          <ImageLoadingSkeleton
-                            variant="item"
-                            className="h-full w-full !bg-transparent"
-                            animated={
-                              mountImageKey != null &&
-                              mountImageUrl === undefined
-                            }
-                          />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        {inventoryEntry ? (
-                          <Button
-                            type="button"
-                            variant="modalInlineLink"
-                            fullWidth={false}
-                            className="!p-0 text-left font-medium text-white underline-offset-2 hover:underline"
-                            disabled={busyAction != null}
-                            onClick={() =>
-                              setMountedDetailItemId(mount.itemCharacterId)
-                            }
-                          >
-                            {label}
-                          </Button>
-                        ) : (
-                          <div className="font-medium text-white">{label}</div>
-                        )}
-                        {mount.mountSlot ? (
-                          <div className="text-xs text-white/60">
-                            Slot: {mount.mountSlot}
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="modalPaleOutline"
-                      fullWidth={false}
-                      disabled={busyAction != null}
-                      onClick={() => {
-                        void runAction(`detach-${mount.id}`, async () => {
-                          await detachCharacterVehicleMountedItem(
-                            characterId,
-                            entry.id,
-                            mount.id
-                          );
-                        });
-                      }}
-                    >
-                      Detach
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-white/70">No items mounted yet.</p>
-          )}
-
-          <SelectDropdown
-            id={`vehicle-mount-item-${entry.id}`}
-            label="Inventory item"
-            surface="modal"
-            placeholder={
-              mountAtCapacity
-                ? "Mount capacity reached"
-                : mountableInventoryOptions.length === 0
-                  ? "No mountable items"
-                  : "Select an item to mount"
-            }
-            value={mountItemId}
-            options={mountableInventoryOptions}
-            disabled={
-              busyAction != null ||
-              mountAtCapacity ||
-              mountableInventoryOptions.length === 0
-            }
-            onChange={setMountItemId}
-          />
-          <Button
-            type="button"
-            variant="modalPaleOutline"
-            fullWidth={false}
-            disabled={busyAction != null || !mountItemId || mountAtCapacity}
-            onClick={() => {
-              void runAction("attach-mount", async () => {
-                await attachCharacterVehicleMountedItem(characterId, entry.id, {
-                  itemCharacterId: mountItemId,
-                });
-                setMountItemId("");
-                setMountStatHint(
-                  entry.sourceType === "UNIQUE_VEHICLE"
-                    ? "Item mounted. Edit this unique vehicle’s stats to reflect the mod’s effects."
-                    : "Item mounted. Create a unique vehicle from this template to edit stats for this mod."
-                );
-              });
-            }}
-          >
-            Mount item
-          </Button>
-        </section>
-
-        <section className="space-y-3 rounded-md border border-white/10 bg-white/5 p-3">
-          <div>
-            <div className="font-medium text-white">Cargo</div>
-            <p className="text-xs text-white/65">
-              Stow carried inventory in the vehicle. Cargo does not count toward
-              carry weight.
-              {maxCargoWeightKg != null
-                ? ` Capacity: ${cargoWeightKg.toFixed(1)}/${maxCargoWeightKg} kg.`
-                : ` Current load: ${cargoWeightKg.toFixed(1)} kg.`}
-            </p>
-          </div>
-
-          {cargoItems.length > 0 ? (
-            <ul className="space-y-2">
-              {cargoItems.map((cargo) => {
-                const label =
-                  cargo.customName?.trim() ??
-                  cargo.item?.name?.trim() ??
-                  "Unknown item";
-                return (
-                  <li
-                    key={cargo.itemCharacterId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/10 bg-black/20 px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-medium text-white">{label}</div>
-                      <div className="text-xs text-white/60">
-                        Qty {cargo.quantity} · {cargo.weightKg.toFixed(1)} kg
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="modalPaleOutline"
-                      fullWidth={false}
-                      disabled={busyAction != null}
-                      onClick={() => {
-                        void runAction(
-                          `retrieve-${cargo.itemCharacterId}`,
-                          async () => {
-                            await retrieveCharacterVehicleCargo(
-                              characterId,
-                              entry.id,
-                              cargo.itemCharacterId
-                            );
-                          }
-                        );
-                      }}
-                    >
-                      Retrieve
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-white/70">No cargo stowed.</p>
-          )}
-
-          <SelectDropdown
-            id={`vehicle-cargo-item-${entry.id}`}
-            label="Carried item"
-            surface="modal"
-            placeholder={
-              stowableCargoOptions.length === 0
-                ? "No carried items to stow"
-                : "Select an item to stow"
-            }
-            value={cargoItemId}
-            options={stowableCargoOptions}
-            disabled={busyAction != null || stowableCargoOptions.length === 0}
-            onChange={setCargoItemId}
-          />
-          <Button
-            type="button"
-            variant="modalPaleOutline"
-            fullWidth={false}
-            disabled={busyAction != null || !cargoItemId}
-            onClick={() => {
-              void runAction("stow-cargo", async () => {
-                await stowCharacterVehicleCargo(characterId, entry.id, {
-                  itemCharacterId: cargoItemId,
-                });
-                setCargoItemId("");
-              });
-            }}
-          >
-            Stow as cargo
-          </Button>
-        </section>
+        <VehicleCargoSection
+          characterId={characterId}
+          vehicleCharacterId={entry.id}
+          inventory={inventory}
+          mountedItemCharacterIds={mountedItemCharacterIds}
+          cargoWeightKg={entry.cargoWeightKg ?? 0}
+          maxCargoWeightKg={entry.vehicle?.maxCargoWeightKg ?? null}
+          busy={busyAction != null}
+          runAction={runAction}
+        />
 
         <section className="space-y-3 rounded-md border border-white/10 bg-white/5 p-3">
           <div>

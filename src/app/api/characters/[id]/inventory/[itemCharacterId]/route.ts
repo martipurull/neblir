@@ -1,6 +1,5 @@
 import {
   ITEM_LOCATION_CARRIED,
-  MAX_ITEM_HOLDING_COUNT,
   carriedHoldingWrite,
   holdingPlaceWrite,
 } from "@/app/lib/constants/inventory";
@@ -37,17 +36,12 @@ import {
 import { resolveStashPlaceName } from "@/app/lib/stashPlace";
 import {
   isItemInventoryOperational,
+  itemHoldingCountSchema,
   itemStatusSchema,
 } from "@/app/lib/types/item";
 import { z } from "zod";
 
 const equipSlotSchema = z.enum(["HAND", "FOOT", "BODY", "HEAD", "BRAIN"]);
-const copyCountSchema = z
-  .number()
-  .int()
-  .min(1)
-  .max(MAX_ITEM_HOLDING_COUNT)
-  .default(1);
 const patchBodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("equip"),
@@ -55,12 +49,12 @@ const patchBodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("unequip"), slot: equipSlotSchema }),
   z.object({ action: z.literal("unequipAll") }),
-  z.object({ action: z.literal("take"), count: copyCountSchema }),
+  z.object({ action: z.literal("take"), count: itemHoldingCountSchema }),
   z.object({
     action: z.literal("leave"),
     placeName: z.string(),
     gameId: z.string().min(1).nullish(),
-    count: copyCountSchema,
+    count: itemHoldingCountSchema,
   }),
   z.object({
     action: z.literal("setCurrentUses"),
@@ -77,7 +71,7 @@ const patchBodySchema = z.discriminatedUnion("action", [
   }),
 ]);
 const discardBodySchema = z
-  .object({ count: copyCountSchema })
+  .object({ count: itemHoldingCountSchema })
   .nullish()
   .transform((body) => body ?? { count: 1 });
 

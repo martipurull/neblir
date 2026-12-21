@@ -202,7 +202,12 @@ export async function attachItemToVehicle(args: {
     const currentCount = await prisma.vehicleMountedItem.count({
       where: { vehicleCharacterId: args.vehicleCharacterId },
     });
-    if (currentCount >= maxMountedItems) {
+    if (currentCount > maxMountedItems) {
+      throw new VehicleMountedItemConflictError(
+        `This vehicle has ${currentCount} mounted items, over its cap of ${maxMountedItems}. Detach items before mounting another.`
+      );
+    }
+    if (currentCount === maxMountedItems) {
       throw new VehicleMountedItemConflictError(
         `This vehicle can only mount ${maxMountedItems} item${maxMountedItems === 1 ? "" : "s"}`
       );

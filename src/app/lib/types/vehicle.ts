@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { partialWithoutDefaults } from "@/app/lib/partialWithoutDefaults";
+import { itemHoldingCountSchema } from "@/app/lib/types/item";
 
 const vehicleAccessTypeSchema = z.enum(["PLAYER", "GAME_MASTER"]);
 export type VehicleAccessType = z.infer<typeof vehicleAccessTypeSchema>;
@@ -367,7 +368,13 @@ export const attachVehicleMountedItemSchema = z.object({
 
 export const stowVehicleCargoSchema = z.object({
   itemCharacterId: z.string().min(1, "Item is required"),
+  count: itemHoldingCountSchema,
 });
+
+export const retrieveVehicleCargoSchema = z
+  .object({ count: itemHoldingCountSchema })
+  .nullish()
+  .transform((body) => body ?? { count: 1 });
 
 export const addVehiclePassengerSchema = z.object({
   passengerCharacterId: z.string().min(1, "Passenger is required"),

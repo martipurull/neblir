@@ -18,7 +18,15 @@ export type StoredItemHolding = {
   stashGameId: string | null;
 };
 
-type StoredTemplate = { id: string; maxUses: number | null };
+type StoredTemplate = {
+  id: string;
+  maxUses: number | null;
+  name?: string;
+  weight?: number;
+  vehicleMountable?: boolean;
+};
+
+type StoredVehicle = { id: string; characterId: string };
 
 type StoredCustomItem = StoredTemplate & { gameId: string };
 
@@ -37,6 +45,21 @@ type HoldingCreate = Partial<StoredItemHolding> &
 
 type ItemLink = { itemCharacterId: string };
 
+type MountLink = ItemLink &
+  Partial<{
+    id: string;
+    vehicleCharacterId: string;
+    mountSlot: string | null;
+    createdAt: Date;
+  }>;
+
+function findManyByWhere<T extends object>(
+  rows: Iterable<T>,
+  where: Record<string, unknown> | undefined
+): T[] {
+  return [...rows].filter((row) => prismaWhereMatches(row, where));
+}
+
 /**
  * In-memory item holdings and item templates behind `prisma`, for route
  * tests that check the holdings a call leaves behind.
@@ -47,9 +70,11 @@ export function createItemHoldingStore() {
     items: new Map<string, StoredTemplate>(),
     customItems: new Map<string, StoredCustomItem>(),
     uniqueItems: new Map<string, StoredUniqueItem>(),
-    mountLinks: [] as ItemLink[],
+    mountLinks: [] as MountLink[],
     installLinks: [] as ItemLink[],
+    vehicles: new Map<string, StoredVehicle>(),
   };
+  let nextMountId = 1;
   let nextId = 1;
   let nextUniqueId = 1;
 
@@ -71,14 +96,24 @@ export function createItemHoldingStore() {
 
   const prisma = {
     itemCharacter: {
-      findFirst: async (args: { where?: Record<string, unknown> }) =>
-        state.holdings.find((row) => prismaWhereMatches(row, args.where)) ??
-        null,
+      findFirst: async (args: { where?: Record<string, unknown> }) => {
+        const row = findManyByWhere(state.holdings, args.where)[0];
+        return row ? { ...row } : null;
+      },
       findMany: async (args: { where?: Record<string, unknown> }) =>
-        state.holdings.filter((row) => prismaWhereMatches(row, args.where)),
+        findManyByWhere(state.holdings, args.where).map((row) => ({ ...row })),
       create: async (args: { data: HoldingCreate }) => {
         const row = toHolding(args.data);
         state.holdings.push(row);
+        return row;
+      },
+      update: async (args: {
+        where: { id: string };
+        data: Partial<StoredItemHolding>;
+      }) => {
+        const row = state.holdings.find((entry) => entry.id === args.where.id);
+        if (!row) throw new Error(`Missing holding ${args.where.id}`);
+        Object.assign(row, args.data);
         return row;
       },
       createMany: async (args: { data: HoldingCreate[] }) => {
@@ -106,6 +141,32 @@ export function createItemHoldingStore() {
         );
         return { count: before - state.mountLinks.length };
       },
+      findUnique: async (args: { where: { itemCharacterId: string } }) =>
+        state.mountLinks.find(
+          (link) => link.itemCharacterId === args.where.itemCharacterId
+        ) ?? null,
+      findMany: async (args: { where?: Record<string, unknown> }) =>
+        findManyByWhere(state.mountLinks, args.where),
+      count: async (args: { where?: Record<string, unknown> }) =>
+        findManyByWhere(state.mountLinks, args.where).length,
+      create: async (args: {
+        data: Pick<
+          Required<MountLink>,
+          "vehicleCharacterId" | "itemCharacterId" | "mountSlot"
+        >;
+      }) => {
+        const link: Required<MountLink> = {
+          id: `mount-${nextMountId++}`,
+          createdAt: new Date(0),
+          ...args.data,
+        };
+        state.mountLinks.push(link);
+        return link;
+      },
+    },
+    vehicleCharacter: {
+      findFirst: async (args: { where?: Record<string, unknown> }) =>
+        findManyByWhere(state.vehicles.values(), args.where)[0] ?? null,
     },
     botInstalledItem: {
       deleteMany: async (args: { where?: Record<string, unknown> }) => {
@@ -119,12 +180,18 @@ export function createItemHoldingStore() {
     item: {
       findUnique: async (args: { where: { id: string } }) =>
         state.items.get(args.where.id) ?? null,
+      findMany: async (args: { where?: Record<string, unknown> }) =>
+        findManyByWhere(state.items.values(), args.where),
     },
     customItem: {
       findUnique: async (args: { where: { id: string } }) =>
         state.customItems.get(args.where.id) ?? null,
+      findMany: async (args: { where?: Record<string, unknown> }) =>
+        findManyByWhere(state.customItems.values(), args.where),
     },
     uniqueItem: {
+      findMany: async (args: { where?: Record<string, unknown> }) =>
+        findManyByWhere(state.uniqueItems.values(), args.where),
       findUnique: async (args: { where: { id: string } }) =>
         state.uniqueItems.get(args.where.id) ?? null,
       create: async (args: {
@@ -180,8 +247,10 @@ export function createItemHoldingStore() {
       state.uniqueItems.clear();
       state.mountLinks = [];
       state.installLinks = [];
+      state.vehicles.clear();
       nextId = 1;
       nextUniqueId = 1;
+      nextMountId = 1;
     },
     seedUniqueItem(
       data: Partial<StoredUniqueItem> & Pick<StoredUniqueItem, "id">

@@ -12,8 +12,8 @@ import {
   ItemHoldingCountError,
   itemHoldingStackKey,
   parseItemHoldingCountInput,
-  projectEquipPickerChoices,
   projectInventoryStackRows,
+  projectStackPickerChoices,
   readInventoryStackOpen,
   stackSizeForCopy,
   writeInventoryStackOpen,
@@ -621,6 +621,34 @@ describe("projectInventoryStackRows", () => {
     });
   });
 
+  it("stacks copies in one vehicle's cargo and keeps another vehicle's cargo apart", () => {
+    const rows = projectInventoryStackRows([
+      layoutHolding({
+        id: "c",
+        itemLocation: vehicleCargoItemLocation("bike"),
+      }),
+      layoutHolding({
+        id: "b",
+        itemLocation: vehicleCargoItemLocation("rover"),
+      }),
+      layoutHolding({
+        id: "a",
+        itemLocation: vehicleCargoItemLocation("rover"),
+      }),
+    ]);
+
+    expect(
+      rows.map((row) =>
+        row.kind === "stack"
+          ? { kind: "stack", ids: row.holdings.map((holding) => holding.id) }
+          : { kind: "holding", id: row.holding.id }
+      )
+    ).toEqual([
+      { kind: "stack", ids: ["a", "b"] },
+      { kind: "holding", id: "c" },
+    ]);
+  });
+
   it("never stacks mounted or bot-installed copies", () => {
     const mounted = projectInventoryStackRows([
       layoutHolding({
@@ -648,9 +676,9 @@ describe("projectInventoryStackRows", () => {
   });
 });
 
-describe("projectEquipPickerChoices", () => {
-  it("shows one option per Stack labelled with its count and equips the oldest copy", () => {
-    const choices = projectEquipPickerChoices([
+describe("projectStackPickerChoices", () => {
+  it("shows one option per Stack labelled with its count and acts on the oldest copy", () => {
+    const choices = projectStackPickerChoices([
       layoutHolding({ id: "c" }),
       layoutHolding({ id: "a" }),
       layoutHolding({ id: "b" }),
@@ -664,7 +692,7 @@ describe("projectEquipPickerChoices", () => {
   });
 
   it("shows a single copy as its own option", () => {
-    const choices = projectEquipPickerChoices([
+    const choices = projectStackPickerChoices([
       layoutHolding({
         id: "solo",
         itemId: "pistol",

@@ -364,7 +364,7 @@ async function parseVehicleFromEnvelope(
 export async function stowCharacterVehicleCargo(
   characterId: string,
   vehicleCharacterId: string,
-  body: { itemCharacterId: string }
+  body: { itemCharacterId: string; count: number }
 ): Promise<VehicleCharacter> {
   const response = await fetch(
     `/api/characters/${encodeURIComponent(characterId)}/vehicles/${encodeURIComponent(vehicleCharacterId)}/cargo`,
@@ -380,13 +380,15 @@ export async function stowCharacterVehicleCargo(
 export async function retrieveCharacterVehicleCargo(
   characterId: string,
   vehicleCharacterId: string,
-  itemCharacterId: string
+  itemCharacterId: string,
+  count: number
 ): Promise<VehicleCharacter> {
   const response = await fetch(
     `/api/characters/${encodeURIComponent(characterId)}/vehicles/${encodeURIComponent(vehicleCharacterId)}/cargo/${encodeURIComponent(itemCharacterId)}`,
     {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ count }),
     }
   );
   return parseVehicleFromEnvelope(response, "Failed to retrieve cargo");

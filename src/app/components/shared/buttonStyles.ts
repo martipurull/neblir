@@ -130,6 +130,8 @@ export type AppButtonVariant =
   | "modalClosePaleBordered"
   /** Full-width tappable row in dark modal lists. */
   | "modalListRowHit"
+  /** Square ▸/▾ toggle for a Stack row in dark modal lists. */
+  | "modalChevronExpand"
   /** Full-width bordered action block on dark modals (nav links, toggles). */
   | "modalActionBlock"
   /** Selectable browse list row — idle (e.g. enemy picker). */
@@ -378,6 +380,9 @@ const modalClosePaleBordered =
 const modalListRowHit =
   "min-w-0 flex-1 rounded text-left transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-white/50 focus:ring-offset-2 focus:ring-offset-transparent";
 
+const modalChevronExpand =
+  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/20 text-white/80 transition-colors hover:bg-paleBlue/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50";
+
 const modalActionBlock =
   "w-full rounded-md border-2 border-white/40 bg-modalBackground-200 px-4 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-modalBackground-400 disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -535,6 +540,7 @@ export const appButtonVariantClassName: Record<AppButtonVariant, string> = {
   modalSubtleWhiteBorderBlock,
   modalClosePaleBordered,
   modalListRowHit,
+  modalChevronExpand,
   modalActionBlock,
   modalBrowseListRow,
   modalRollListRow,

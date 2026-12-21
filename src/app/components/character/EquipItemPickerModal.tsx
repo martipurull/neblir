@@ -3,7 +3,7 @@
 import { Button } from "@/app/components/shared/Button";
 import { formatStoredToken } from "@/app/lib/formatStoredToken";
 import { getCarriedInventory } from "@/app/lib/constants/inventory";
-import { projectEquipPickerChoices } from "@/app/lib/itemHolding";
+import { projectStackPickerChoices } from "@/app/lib/itemHolding";
 import type {
   CharacterDetail,
   EquipSlot,
@@ -111,7 +111,7 @@ export function EquipItemPickerModal({
 
   const equipChoices = useMemo(
     () =>
-      projectEquipPickerChoices(
+      projectStackPickerChoices(
         equippableEntries.filter((entry) =>
           entryCanAutoEquip(entry, carriedInventory)
         )

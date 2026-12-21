@@ -7,6 +7,7 @@ import {
   retrieveItemFromVehicleCargo,
   VehicleCargoConflictError,
 } from "@/app/lib/prisma/vehicleCargo";
+import { retrieveVehicleCargoSchema } from "@/app/lib/types/vehicle";
 import type { AuthNextRequest } from "@/app/lib/types/api";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
@@ -45,6 +46,17 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       return errorResponse("This is not one of your characters.", 403);
     }
 
+    const parsed = retrieveVehicleCargoSchema.safeParse(
+      await request.json().catch(() => null)
+    );
+    if (!parsed.success) {
+      return errorResponse(
+        "Invalid request body",
+        400,
+        parsed.error.issues.map((issue) => issue.message).join(". ")
+      );
+    }
+
     const vehicle = await getCharacterVehicleRecord(
       characterId,
       vehicleCharacterId
@@ -57,6 +69,7 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       ownerCharacterId: characterId,
       vehicleCharacterId,
       itemCharacterId,
+      count: parsed.data.count,
     });
 
     const hydrated = await getHydratedVehicleCharacter(vehicleCharacterId);
