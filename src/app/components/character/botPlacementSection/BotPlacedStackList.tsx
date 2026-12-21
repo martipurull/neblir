@@ -1,15 +1,12 @@
 "use client";
 
-import { ModalStackCountAction } from "@/app/components/character/ModalStackCountAction";
+import { ModalInventoryStackList } from "@/app/components/character/ModalInventoryStackList";
 import type { BotPlacedStackMember } from "@/app/components/character/botPlacementSection/botPlacedStackMembers";
 import { Button } from "@/app/components/shared/Button";
-import { StackToggle } from "@/app/components/shared/StackToggle";
 import { formatWeightKgCell } from "@/app/lib/carryWeightUtils";
 import { getInventoryEntryDisplayName } from "@/app/lib/constants/inventory";
 import {
   copyChargeLabel,
-  projectInventoryStackRows,
-  type InventoryLayoutRow,
   type InventoryStackOpenState,
 } from "@/app/lib/itemHolding";
 import type { BotEquip } from "@/app/lib/types/bot";
@@ -23,11 +20,6 @@ type BotEquipHandler = (
 ) => void;
 
 type BotReturnHandler = (itemCharacterId: string, count: number) => void;
-
-type BotPlacedStackRow = Extract<
-  InventoryLayoutRow<BotPlacedStackMember>,
-  { kind: "stack" }
->;
 
 type RowActions = {
   readOnly: boolean;
@@ -143,63 +135,6 @@ export function BotPlacedCopyRow({
   );
 }
 
-function BotPlacedStack({
-  row,
-  panelId,
-  onToggle,
-  ...actions
-}: RowActions & {
-  row: BotPlacedStackRow;
-  panelId: string;
-  onToggle: () => void;
-}) {
-  const oldest = row.holdings[0];
-  if (!oldest) return null;
-  const name = getInventoryEntryDisplayName(oldest);
-
-  return (
-    <li className="list-none space-y-1">
-      <div className="flex min-w-0 items-center gap-2">
-        <StackToggle
-          name={name}
-          count={row.holdingCount}
-          open={row.open}
-          panelId={panelId}
-          onToggle={onToggle}
-          surface="modal"
-        >
-          <span className="text-sm text-white">{name}</span>
-          <span className="block text-xs text-white/60">
-            Qty {row.holdingCount} · {formatWeightKgCell(row.totalWeightKg)}
-          </span>
-        </StackToggle>
-      </div>
-      {row.open && !actions.readOnly ? (
-        <ModalStackCountAction
-          oldestId={oldest.itemCharacterId}
-          stackSize={row.holdingCount}
-          fieldId={`${panelId}-return-count`}
-          actionLabel="Return"
-          busy={actions.busy}
-          onAction={actions.onReturn}
-        />
-      ) : null}
-      {row.open ? (
-        <ul id={panelId} className="space-y-1">
-          {row.holdings.map((item) => (
-            <BotPlacedCopyRow
-              key={item.itemCharacterId}
-              item={item}
-              stackCopy
-              {...actions}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  );
-}
-
 /** Bot cargo or bot-carried as Stacks. Return takes a count from an open Stack. */
 export function BotPlacedStackList({
   title,
@@ -217,36 +152,37 @@ export function BotPlacedStackList({
   openByKey: InventoryStackOpenState;
   onToggleStack: (stackKey: string, open: boolean) => void;
 }) {
-  const rows = projectInventoryStackRows(items, { openByKey });
   return (
     <div className="space-y-1">
       <div className="flex items-baseline justify-between gap-2 text-sm text-white">
         <span>{title}</span>
         <span className="text-xs text-white/65">{summary}</span>
       </div>
-      {rows.length === 0 ? (
-        <p className="text-xs text-white/50">None</p>
-      ) : (
-        <ul className="space-y-1">
-          {rows.map((row) =>
-            row.kind === "holding" ? (
-              <BotPlacedCopyRow
-                key={row.holding.itemCharacterId}
-                item={row.holding}
-                {...actions}
-              />
-            ) : (
-              <BotPlacedStack
-                key={row.stackKey}
-                row={row}
-                panelId={`${panelIdPrefix}-${encodeURIComponent(row.stackKey)}`}
-                onToggle={() => onToggleStack(row.stackKey, !row.open)}
-                {...actions}
-              />
-            )
-          )}
-        </ul>
-      )}
+      <ModalInventoryStackList
+        holdings={items}
+        openByKey={openByKey}
+        onToggleStack={onToggleStack}
+        panelIdPrefix={panelIdPrefix}
+        empty={<p className="text-xs text-white/50">None</p>}
+        stackAction={
+          actions.readOnly
+            ? null
+            : {
+                label: "Return",
+                fieldSuffix: "return-count",
+                busy: actions.busy,
+                onAction: actions.onReturn,
+              }
+        }
+        renderCopy={(item, stackCopy) => (
+          <BotPlacedCopyRow
+            key={item.itemCharacterId}
+            item={item}
+            stackCopy={stackCopy}
+            {...actions}
+          />
+        )}
+      />
     </div>
   );
 }

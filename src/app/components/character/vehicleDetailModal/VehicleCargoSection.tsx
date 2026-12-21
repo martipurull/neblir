@@ -1,24 +1,15 @@
 "use client";
 
-import { ModalStackCountAction } from "@/app/components/character/ModalStackCountAction";
-import { ItemDetailCopyCountField } from "@/app/components/character/itemDetailModal/ItemDetailCopyCountField";
+import { ModalInventoryStackList } from "@/app/components/character/ModalInventoryStackList";
+import { ModalStackCountPicker } from "@/app/components/character/ModalStackCountPicker";
 import { Button } from "@/app/components/shared/Button";
-import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
-import { StackToggle } from "@/app/components/shared/StackToggle";
 import { formatWeightKgCell } from "@/app/lib/carryWeightUtils";
 import {
   getInventoryEntryDisplayName,
   isItemCarried,
   isItemInVehicleCargo,
 } from "@/app/lib/constants/inventory";
-import {
-  copyChargeLabel,
-  copyCountForStack,
-  projectInventoryStackRows,
-  projectStackPickerChoices,
-  stackSizeForCopy,
-  type InventoryLayoutRow,
-} from "@/app/lib/itemHolding";
+import { copyChargeLabel } from "@/app/lib/itemHolding";
 import type { ItemCharacter } from "@/app/lib/types/character";
 import { isItemInventoryOperational } from "@/app/lib/types/item";
 import { useInventoryStackOpenState } from "@/hooks/use-inventory-stack-open-state";
@@ -26,7 +17,6 @@ import {
   retrieveCharacterVehicleCargo,
   stowCharacterVehicleCargo,
 } from "@/lib/api/vehicles";
-import { useMemo, useState } from "react";
 
 type RunVehicleAction = (
   label: string,
@@ -45,24 +35,19 @@ type VehicleCargoSectionProps = {
   onOpenItemDetail: (itemCharacterId: string) => void;
 };
 
-type CargoStackRow = Extract<
-  InventoryLayoutRow<ItemCharacter>,
-  { kind: "stack" }
->;
-
-type CargoRowActions = {
-  busy: boolean;
-  onRetrieve: (itemCharacterId: string, count: number) => void;
-  onOpenItemDetail: (itemCharacterId: string) => void;
-};
-
 function CargoCopyRow({
   holding,
   stackCopy = false,
   busy,
   onRetrieve,
   onOpenItemDetail,
-}: CargoRowActions & { holding: ItemCharacter; stackCopy?: boolean }) {
+}: {
+  holding: ItemCharacter;
+  stackCopy?: boolean;
+  busy: boolean;
+  onRetrieve: (itemCharacterId: string, count: number) => void;
+  onOpenItemDetail: (itemCharacterId: string) => void;
+}) {
   const chargeLabel = stackCopy ? copyChargeLabel(holding) : null;
   return (
     <li
@@ -95,65 +80,6 @@ function CargoCopyRow({
   );
 }
 
-function CargoStack({
-  row,
-  panelId,
-  onToggle,
-  ...actions
-}: CargoRowActions & {
-  row: CargoStackRow;
-  panelId: string;
-  onToggle: () => void;
-}) {
-  const oldest = row.holdings[0];
-  if (!oldest) return null;
-  const name = getInventoryEntryDisplayName(oldest);
-
-  return (
-    <li className="list-none space-y-2">
-      <div className="space-y-3 rounded-md border border-white/10 bg-black/20 px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <StackToggle
-            name={name}
-            count={row.holdingCount}
-            open={row.open}
-            panelId={panelId}
-            onToggle={onToggle}
-            surface="modal"
-          >
-            <span className="font-medium text-white">{name}</span>
-            <span className="block text-xs text-white/60">
-              Qty {row.holdingCount} · {formatWeightKgCell(row.totalWeightKg)}
-            </span>
-          </StackToggle>
-        </div>
-        {row.open ? (
-          <ModalStackCountAction
-            oldestId={oldest.id}
-            stackSize={row.holdingCount}
-            fieldId={`${panelId}-retrieve-count`}
-            actionLabel="Retrieve"
-            busy={actions.busy}
-            onAction={actions.onRetrieve}
-          />
-        ) : null}
-      </div>
-      {row.open ? (
-        <ul id={panelId} className="space-y-2">
-          {row.holdings.map((holding) => (
-            <CargoCopyRow
-              key={holding.id}
-              holding={holding}
-              stackCopy
-              {...actions}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  );
-}
-
 /** Vehicle cargo as Stacks, Retrieve with a count, and Stow as cargo. */
 export function VehicleCargoSection({
   characterId,
@@ -166,32 +92,8 @@ export function VehicleCargoSection({
   runAction,
   onOpenItemDetail,
 }: VehicleCargoSectionProps) {
-  const [cargoItemId, setCargoItemId] = useState("");
-  const [stowCountDraft, setStowCountDraft] = useState("1");
   const { openByKey, setInventoryStackOpen } =
     useInventoryStackOpenState(characterId);
-
-  const cargoRows = projectInventoryStackRows(
-    inventory.filter((row) => isItemInVehicleCargo(row, vehicleCharacterId)),
-    { openByKey }
-  );
-
-  const stowOptions = useMemo(
-    () =>
-      projectStackPickerChoices(
-        inventory.filter(
-          (row) =>
-            isItemCarried(row) &&
-            isItemInventoryOperational(row.status) &&
-            !mountedItemCharacterIds.has(row.id)
-        )
-      ).map((choice) => ({ value: choice.holding.id, label: choice.label })),
-    [inventory, mountedItemCharacterIds]
-  );
-
-  const stowStackSize = cargoItemId
-    ? stackSizeForCopy(cargoItemId, inventory)
-    : 0;
 
   const retrieve = (itemCharacterId: string, count: number) => {
     void runAction(`retrieve-${itemCharacterId}`, async () => {
@@ -217,76 +119,72 @@ export function VehicleCargoSection({
         </p>
       </div>
 
-      {cargoRows.length > 0 ? (
-        <ul className="space-y-2">
-          {cargoRows.map((row) =>
-            row.kind === "holding" ? (
-              <CargoCopyRow
-                key={row.holding.id}
-                holding={row.holding}
-                busy={busy}
-                onRetrieve={retrieve}
-                onOpenItemDetail={onOpenItemDetail}
-              />
-            ) : (
-              <CargoStack
-                key={row.stackKey}
-                row={row}
-                panelId={`vehicle-cargo-stack-${vehicleCharacterId}-${encodeURIComponent(row.stackKey)}`}
-                busy={busy}
-                onToggle={() => setInventoryStackOpen(row.stackKey, !row.open)}
-                onRetrieve={retrieve}
-                onOpenItemDetail={onOpenItemDetail}
-              />
-            )
-          )}
-        </ul>
-      ) : (
-        <p className="text-sm text-white/70">No cargo stowed.</p>
-      )}
+      <ModalInventoryStackList
+        holdings={inventory.filter((row) =>
+          isItemInVehicleCargo(row, vehicleCharacterId)
+        )}
+        openByKey={openByKey}
+        onToggleStack={setInventoryStackOpen}
+        panelIdPrefix={`vehicle-cargo-stack-${vehicleCharacterId}`}
+        empty={<p className="text-sm text-white/70">No cargo stowed.</p>}
+        framed
+        stackAction={{
+          label: "Retrieve",
+          fieldSuffix: "retrieve-count",
+          busy,
+          onAction: retrieve,
+        }}
+        renderCopy={(holding, stackCopy) => (
+          <CargoCopyRow
+            key={holding.id}
+            holding={holding}
+            stackCopy={stackCopy}
+            busy={busy}
+            onRetrieve={retrieve}
+            onOpenItemDetail={onOpenItemDetail}
+          />
+        )}
+      />
 
-      <SelectDropdown
+      <ModalStackCountPicker
         id={`vehicle-cargo-item-${vehicleCharacterId}`}
+        countId={`vehicle-cargo-stow-count-${vehicleCharacterId}`}
         label="Carried item"
-        surface="modal"
-        placeholder={
-          stowOptions.length === 0
-            ? "No carried items to stow"
-            : "Select an item to stow"
-        }
-        value={cargoItemId}
-        options={stowOptions}
-        disabled={busy || stowOptions.length === 0}
-        onChange={(itemCharacterId) => {
-          setCargoItemId(itemCharacterId);
-          setStowCountDraft("1");
-        }}
-      />
-      <ItemDetailCopyCountField
-        id={`vehicle-cargo-stow-count-${vehicleCharacterId}`}
-        stackSize={stowStackSize}
-        value={stowCountDraft}
-        onChange={setStowCountDraft}
-        disabled={busy}
-      />
-      <Button
-        type="button"
-        variant="modalPaleOutline"
-        fullWidth={false}
-        disabled={busy || !cargoItemId}
-        onClick={() => {
-          void runAction("stow-cargo", async () => {
-            await stowCharacterVehicleCargo(characterId, vehicleCharacterId, {
-              itemCharacterId: cargoItemId,
-              count: copyCountForStack(stowCountDraft, stowStackSize),
-            });
-            setCargoItemId("");
-            setStowCountDraft("1");
-          });
-        }}
+        emptyPlaceholder="No carried items to stow"
+        readyPlaceholder="Select an item to stow"
+        holdings={inventory.filter(
+          (row) =>
+            isItemCarried(row) &&
+            isItemInventoryOperational(row.status) &&
+            !mountedItemCharacterIds.has(row.id)
+        )}
+        busy={busy}
       >
-        Stow as cargo
-      </Button>
+        {({ selected, count, reset }) => (
+          <Button
+            type="button"
+            variant="modalPaleOutline"
+            fullWidth={false}
+            disabled={busy || !selected}
+            onClick={() => {
+              if (!selected) return;
+              void runAction("stow-cargo", async () => {
+                await stowCharacterVehicleCargo(
+                  characterId,
+                  vehicleCharacterId,
+                  {
+                    itemCharacterId: selected.id,
+                    count,
+                  }
+                );
+                reset();
+              });
+            }}
+          >
+            Stow as cargo
+          </Button>
+        )}
+      </ModalStackCountPicker>
     </section>
   );
 }
