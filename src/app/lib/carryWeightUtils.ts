@@ -43,9 +43,16 @@ type InventoryEntry = {
   } | null;
 };
 
+/** Full kg of one holding: one copy, with no worn relief. */
+export function itemHoldingWeightKg(entry: {
+  item?: { weight?: number | null } | null;
+}): number {
+  return entry.item?.weight ?? 0;
+}
+
 /** Effective carried kg for one holding: one copy, halved when worn on body, head, or feet. */
 export function getInventoryEntryCarriedWeight(entry: InventoryEntry): number {
-  const unitWeight = entry.item?.weight ?? 0;
+  const unitWeight = itemHoldingWeightKg(entry);
   if (unitWeight <= 0) return 0;
 
   const worn =
@@ -109,7 +116,7 @@ export function getWornGearCarryWeightSavings(
   let gross = 0;
   let net = 0;
   for (const entry of carried) {
-    gross += entry.item?.weight ?? 0;
+    gross += itemHoldingWeightKg(entry);
     net += getInventoryEntryCarriedWeight(entry);
   }
   return Math.max(0, gross - net);

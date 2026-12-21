@@ -19,7 +19,7 @@ type Holding = {
   notes: string | null;
 };
 
-type Stack = {
+type ItemHolding = {
   id: string;
   characterId: string;
   itemId: string;
@@ -100,7 +100,7 @@ type CustomBotRow = {
 
 const state = {
   holdings: [] as Holding[],
-  items: [] as Stack[],
+  items: [] as ItemHolding[],
   links: [] as InstallLink[],
   catalogue: new Map<string, CatalogueItem>(),
   unique: new Map<string, UniqueRow>(),
@@ -176,8 +176,10 @@ const prisma = {
       state.items.find((row) => matches(row, args.where)) ?? null,
     findUnique: async (args: { where: { id: string } }) =>
       state.items.find((row) => row.id === args.where.id) ?? null,
-    create: async (args: { data: Omit<Stack, "id"> & { id?: string } }) => {
-      const row: Stack = {
+    create: async (args: {
+      data: Omit<ItemHolding, "id"> & { id?: string };
+    }) => {
+      const row: ItemHolding = {
         id: args.data.id ?? `ic-${nextId++}`,
         characterId: args.data.characterId,
         itemId: args.data.itemId,
@@ -393,7 +395,7 @@ function addHolding(args: {
   id: string;
   itemId: string;
   itemLocation?: string | null;
-  sourceType?: Stack["sourceType"];
+  sourceType?: ItemHolding["sourceType"];
   characterId?: string;
 }) {
   state.items.push({

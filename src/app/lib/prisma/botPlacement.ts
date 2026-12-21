@@ -25,6 +25,7 @@ import {
   itemFitsBotSlot,
 } from "@/app/lib/botCarry";
 import { readBotActionList } from "@/app/lib/botActions";
+import { itemHoldingWeightKg } from "@/app/lib/carryWeightUtils";
 import { getItemCost } from "@/app/lib/equipUtils";
 import {
   tryCopiesForCount,
@@ -91,15 +92,11 @@ function emptyPlacements(): BotPlacementSummary {
   };
 }
 
-function copyWeightKg(entry: HydratedRow): number {
-  return entry.item?.weight ?? 0;
-}
-
 function toPlacedItem(
   entry: HydratedRow,
   includeBotActions: boolean
 ): BotPlacedItem & { storedBotActions: BotAction[] } {
-  const unitWeight = copyWeightKg(entry);
+  const unitWeight = itemHoldingWeightKg(entry);
   return {
     itemCharacterId: entry.id,
     sourceType: entry.sourceType,
@@ -357,7 +354,7 @@ export async function placeItemOnBot(args: {
       ? [item]
       : botCopiesForCount(rows, item.id, args.count);
   const incomingWeight = copies.reduce(
-    (sum, copy) => sum + copyWeightKg(copy),
+    (sum, copy) => sum + itemHoldingWeightKg(copy),
     0
   );
 

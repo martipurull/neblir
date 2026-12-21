@@ -7,7 +7,10 @@ import {
   parseBotItemLocation,
   vehicleCargoItemLocation,
 } from "@/app/lib/constants/inventory";
-import { getInventoryEntryCarriedWeight } from "@/app/lib/carryWeightUtils";
+import {
+  getInventoryEntryCarriedWeight,
+  itemHoldingWeightKg,
+} from "@/app/lib/carryWeightUtils";
 import {
   tryCopiesForCount,
   type ItemHoldingStackMember,
@@ -29,7 +32,7 @@ export class VehicleCargoConflictError extends VehicleDomainError {
 }
 
 function toCargoItem(entry: HydratedItemCharacter): VehicleCargoItem {
-  const unitWeight = entry.item?.weight ?? 0;
+  const unitWeight = itemHoldingWeightKg(entry);
   return {
     itemCharacterId: entry.id,
     customName: entry.customName,

@@ -3,8 +3,20 @@ import {
   getCarriedWeight,
   getInventoryEntryCarriedWeight,
   getWornGearCarryWeightSavings,
+  itemHoldingWeightKg,
   WORN_GEAR_CARRY_WEIGHT_FACTOR,
 } from "@/app/lib/carryWeightUtils";
+
+describe("itemHoldingWeightKg", () => {
+  it("returns one copy's item weight", () => {
+    expect(itemHoldingWeightKg({ item: { weight: 0.4 } })).toBe(0.4);
+  });
+
+  it("returns 0 when the holding has no item weight", () => {
+    expect(itemHoldingWeightKg({ item: null })).toBe(0);
+    expect(itemHoldingWeightKg({ item: { weight: null } })).toBe(0);
+  });
+});
 
 describe("getInventoryEntryCarriedWeight", () => {
   it("uses one copy's full weight when that copy is not worn on relief slots", () => {
