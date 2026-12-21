@@ -1,5 +1,6 @@
 "use client";
 
+import { ModalStackCountAction } from "@/app/components/character/ModalStackCountAction";
 import { ItemDetailCopyCountField } from "@/app/components/character/itemDetailModal/ItemDetailCopyCountField";
 import { Button } from "@/app/components/shared/Button";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
@@ -94,43 +95,6 @@ function CargoCopyRow({
   );
 }
 
-/** Retrieve a count from an open Stack, oldest copy first. */
-function CargoStackRetrieve({
-  oldestId,
-  stackSize,
-  fieldId,
-  busy,
-  onRetrieve,
-}: Pick<CargoRowActions, "busy" | "onRetrieve"> & {
-  oldestId: string;
-  stackSize: number;
-  fieldId: string;
-}) {
-  const [countDraft, setCountDraft] = useState("1");
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-2">
-      <ItemDetailCopyCountField
-        id={fieldId}
-        stackSize={stackSize}
-        value={countDraft}
-        onChange={setCountDraft}
-        disabled={busy}
-      />
-      <Button
-        type="button"
-        variant="modalPaleOutline"
-        fullWidth={false}
-        disabled={busy}
-        onClick={() =>
-          onRetrieve(oldestId, copyCountForStack(countDraft, stackSize))
-        }
-      >
-        Retrieve
-      </Button>
-    </div>
-  );
-}
-
 function CargoStack({
   row,
   panelId,
@@ -164,12 +128,13 @@ function CargoStack({
           </StackToggle>
         </div>
         {row.open ? (
-          <CargoStackRetrieve
+          <ModalStackCountAction
             oldestId={oldest.id}
             stackSize={row.holdingCount}
             fieldId={`${panelId}-retrieve-count`}
+            actionLabel="Retrieve"
             busy={actions.busy}
-            onRetrieve={actions.onRetrieve}
+            onAction={actions.onRetrieve}
           />
         ) : null}
       </div>

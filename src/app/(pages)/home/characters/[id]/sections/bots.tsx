@@ -2,6 +2,7 @@
 
 import { AddBotToCharacterModal } from "@/app/components/character/AddBotToCharacterModal";
 import { CreateUniqueBotModal } from "@/app/components/games/CreateUniqueBotModal";
+import { CreateUniqueItemModal } from "@/app/components/games/CreateUniqueItemModal";
 import {
   BotDamageProfile,
   botConditionClassName,
@@ -15,7 +16,7 @@ import { Button } from "@/app/components/shared/Button";
 import { ImageLoadingSkeleton } from "@/app/components/shared/ImageLoadingSkeleton";
 import { SignedRemoteImage } from "@/app/components/shared/SignedRemoteImage";
 import type { RollPrivacyOptions } from "@/app/lib/roll-privacy";
-import type { CharacterDetail } from "@/app/lib/types/character";
+import type { CharacterDetail, ItemCharacter } from "@/app/lib/types/character";
 import type { BotHolding } from "@/app/lib/types/bot";
 import type { GameDetail } from "@/app/lib/types/game";
 import { isGiveItemRecipientInGame } from "@/app/lib/gmUtils";
@@ -23,6 +24,7 @@ import { useImageUrls } from "@/hooks/use-image-urls";
 import { getGameById } from "@/lib/api/game";
 import type { KeyedMutator } from "swr";
 import { useCallback, useMemo, useState } from "react";
+import { resolveItemGiveRecipientsForCharacter } from "./resolveItemGiveRecipients";
 
 function BotsCountPill({ count }: { count: number }) {
   return (
@@ -58,7 +60,12 @@ function BotsSectionContent({
   const [addOpen, setAddOpen] = useState(false);
   const [createUniqueOpen, setCreateUniqueOpen] = useState(false);
   const [editUniqueBotId, setEditUniqueBotId] = useState<string | null>(null);
+  const [editUniqueItemId, setEditUniqueItemId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const characterGames = useMemo(
+    () => Array.from(new Set((character.games ?? []).map((g) => g.gameId))),
+    [character.games]
+  );
   const holdings = useMemo(
     () =>
       [...(character.bots ?? [])].sort((a, b) =>
@@ -103,6 +110,12 @@ function BotsSectionContent({
       .map(([value, label]) => ({ value, label }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [character.games, character.id]);
+
+  const resolveItemGiveRecipients = useCallback(
+    (entry: ItemCharacter) =>
+      resolveItemGiveRecipientsForCharacter(character, entry),
+    [character]
+  );
 
   const activeGameName =
     character.games?.find((entry) => entry.gameId === activeGameId)?.game
@@ -190,6 +203,18 @@ function BotsSectionContent({
           }}
         />
       ) : null}
+      {mutate && allowUniqueCreate && editUniqueItemId ? (
+        <CreateUniqueItemModal
+          isOpen={Boolean(editUniqueItemId)}
+          customTemplateGameIds={characterGames}
+          editUniqueItemId={editUniqueItemId}
+          onClose={() => setEditUniqueItemId(null)}
+          onSuccess={() => {
+            setEditUniqueItemId(null);
+            void mutate();
+          }}
+        />
+      ) : null}
       {mutate ? (
         <BotDetailModal
           isOpen={detail != null}
@@ -206,6 +231,9 @@ function BotsSectionContent({
                 }
               : undefined
           }
+          onEditUniqueItemAction={
+            !readOnly && allowUniqueCreate ? setEditUniqueItemId : undefined
+          }
           characterId={character.id}
           holding={detail}
           inventory={character.inventory ?? []}
@@ -214,6 +242,7 @@ function BotsSectionContent({
           gameId={activeGameId}
           rollPrivacy={rollPrivacy}
           resolveGiveRecipientsAction={resolveGiveRecipients}
+          resolveItemGiveRecipientsAction={resolveItemGiveRecipients}
           initiativeGameDetails={initiativeGameDetails}
           initiativeGamesLoading={initiativeGamesLoading}
           onInitiativeRegisteredAction={onInitiativeRegisteredAction}

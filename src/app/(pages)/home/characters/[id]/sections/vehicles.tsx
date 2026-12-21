@@ -14,6 +14,7 @@ import { getGameById } from "@/lib/api/game";
 import { useImageUrls } from "@/hooks/use-image-urls";
 import type { KeyedMutator } from "swr";
 import { useCallback, useMemo, useState } from "react";
+import { resolveItemGiveRecipientsForCharacter } from "./resolveItemGiveRecipients";
 
 function locomotionLabel(modes: string[] | undefined): string {
   if (!modes?.length) return "—";
@@ -275,58 +276,9 @@ function VehiclesSectionContent({
   );
 
   const resolveItemGiveRecipients = useCallback(
-    async (entry: ItemCharacter) => {
-      const selfId = character.id;
-      const linked = character.games?.map((g) => g.gameId) ?? [];
-      let restrictGameId: string | null = null;
-      if (
-        entry.sourceType === "CUSTOM_ITEM" ||
-        entry.sourceType === "UNIQUE_ITEM"
-      ) {
-        const gid = (entry.item as { gameId?: string } | null)?.gameId;
-        if (gid) restrictGameId = gid;
-      }
-      const gameIdSet = new Set(linked);
-      if (restrictGameId != null) gameIdSet.add(restrictGameId);
-      const gameIds = [...gameIdSet];
-      if (gameIds.length === 0) return [];
-
-      const games = await Promise.all(gameIds.map((id) => getGameById(id)));
-
-      const restrictSet =
-        restrictGameId != null
-          ? new Set(
-              (
-                games.find((game) => game.id === restrictGameId)?.characters ??
-                []
-              ).map((gc) => gc.character.id)
-            )
-          : null;
-
-      const byId = new Map<string, string>();
-      for (const game of games) {
-        if (!game) continue;
-        for (const gc of game.characters ?? []) {
-          const currentCharacter = gc.character;
-          if (!isGiveItemRecipientInGame(gc, game, selfId)) continue;
-          if (restrictSet != null && !restrictSet.has(currentCharacter.id))
-            continue;
-          const label =
-            [currentCharacter.name, currentCharacter.surname ?? ""]
-              .filter((value) => String(value).trim())
-              .join(" ")
-              .trim() || currentCharacter.id;
-          if (!byId.has(currentCharacter.id)) {
-            byId.set(currentCharacter.id, label);
-          }
-        }
-      }
-
-      return [...byId.entries()]
-        .map(([value, label]) => ({ value, label }))
-        .sort((a, b) => a.label.localeCompare(b.label));
-    },
-    [character.games, character.id]
+    (entry: ItemCharacter) =>
+      resolveItemGiveRecipientsForCharacter(character, entry),
+    [character]
   );
 
   return (

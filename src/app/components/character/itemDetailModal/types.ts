@@ -37,6 +37,8 @@ export interface ItemDetailModalProps {
   onEditUniqueItem?: () => void;
   /** VehicleCharacter id → name for cargo/mount location labels. */
   vehicleNamesById?: Readonly<Record<string, string>>;
+  /** Bot holding id → name for bot placement location labels. */
+  botNamesById?: Readonly<Record<string, string>>;
   /** Stash names loaded for the inventory section. Opening an item does not reload them. */
   stashNames?: readonly string[];
   /** Copies in this copy's Stack, counting it. How many shows only above 1. */

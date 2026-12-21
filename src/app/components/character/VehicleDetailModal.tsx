@@ -35,6 +35,7 @@ import {
   VEHICLE_TRAVEL_SPEED_HELP,
   VEHICLE_TRAVEL_SPEED_LABEL,
 } from "@/app/lib/constants/vehicleFields";
+import { stackSizeForCopy } from "@/app/lib/itemHolding";
 import { getDerivedVehicleStatus } from "@/app/lib/vehicleReadiness";
 import {
   addCharacterVehiclePassenger,
@@ -804,6 +805,7 @@ export function VehicleDetailModal({
           characterId={characterId}
           gameId={activeGameId}
           mutate={mutateAction}
+          stackSize={stackSizeForCopy(itemDetailEntry.id, inventory)}
           resolveGiveRecipients={resolveItemGiveRecipientsAction}
           onEditUniqueItem={
             itemDetailEntry.sourceType === "UNIQUE_ITEM" &&

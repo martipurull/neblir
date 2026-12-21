@@ -1,23 +1,22 @@
 "use client";
 
-import { ItemDetailCopyCountField } from "@/app/components/character/itemDetailModal/ItemDetailCopyCountField";
+import { ModalStackCountAction } from "@/app/components/character/ModalStackCountAction";
+import type { BotPlacedStackMember } from "@/app/components/character/botPlacementSection/botPlacedStackMembers";
 import { Button } from "@/app/components/shared/Button";
 import { StackToggle } from "@/app/components/shared/StackToggle";
 import { formatWeightKgCell } from "@/app/lib/carryWeightUtils";
 import { getInventoryEntryDisplayName } from "@/app/lib/constants/inventory";
 import {
-  copyCountForStack,
+  copyChargeLabel,
   projectInventoryStackRows,
   type InventoryLayoutRow,
   type InventoryStackOpenState,
 } from "@/app/lib/itemHolding";
 import type { BotEquip } from "@/app/lib/types/bot";
-import { useState } from "react";
-import type { BotPlacedStackMember } from "@/app/components/character/botPlacementSection/botPlacedStackMembers";
 
-export type BotEquipSlot = "HAND" | "BODY";
+type BotEquipSlot = "HAND" | "BODY";
 
-export type BotEquipHandler = (
+type BotEquipHandler = (
   itemCharacterId: string,
   action: BotEquip["action"],
   slot: BotEquipSlot
@@ -34,6 +33,7 @@ type RowActions = {
   readOnly: boolean;
   busy: boolean;
   onReturn: BotReturnHandler;
+  onOpenItemDetail?: (itemCharacterId: string) => void;
   onEquip?: BotEquipHandler;
 };
 
@@ -74,19 +74,40 @@ export function BotPlacedCopyRow({
   readOnly,
   busy,
   onReturn,
+  onOpenItemDetail,
   onEquip,
 }: RowActions & { item: BotPlacedStackMember; stackCopy?: boolean }) {
+  const chargeLabel = stackCopy ? copyChargeLabel(item) : null;
+  const label = (
+    <>
+      <span className="text-sm text-white">
+        {getInventoryEntryDisplayName(item)}
+      </span>
+      <span className="text-sm text-white/50">
+        {" "}
+        · {formatWeightKgCell(item.weightKg)}
+        {chargeLabel ? ` · ${chargeLabel}` : null}
+      </span>
+    </>
+  );
+
   return (
     <li
       className={`flex items-center justify-between gap-2 ${stackCopy ? "ml-10" : ""}`}
     >
-      <span className="text-sm text-white">
-        {getInventoryEntryDisplayName(item)}
-        <span className="text-white/50">
-          {" "}
-          · {formatWeightKgCell(item.weightKg)}
-        </span>
-      </span>
+      {!readOnly && onOpenItemDetail ? (
+        <Button
+          type="button"
+          variant="modalListRowHit"
+          fullWidth={false}
+          disabled={busy}
+          onClick={() => onOpenItemDetail(item.itemCharacterId)}
+        >
+          {label}
+        </Button>
+      ) : (
+        <span className="min-w-0">{label}</span>
+      )}
       {!readOnly ? (
         <div className="flex flex-wrap justify-end gap-2">
           {onEquip ? (
@@ -132,53 +153,35 @@ function BotPlacedStack({
   panelId: string;
   onToggle: () => void;
 }) {
-  const [countDraft, setCountDraft] = useState("1");
   const oldest = row.holdings[0];
   if (!oldest) return null;
   const name = getInventoryEntryDisplayName(oldest);
 
   return (
     <li className="list-none space-y-1">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <StackToggle
-            name={name}
-            count={row.holdingCount}
-            open={row.open}
-            panelId={panelId}
-            onToggle={onToggle}
-            surface="modal"
-          >
-            <span className="text-sm text-white">{name}</span>
-            <span className="block text-xs text-white/60">
-              Qty {row.holdingCount} · {formatWeightKgCell(row.totalWeightKg)}
-            </span>
-          </StackToggle>
-        </div>
-        {!actions.readOnly ? (
-          <Button
-            type="button"
-            variant="modalPaleOutline"
-            fullWidth={false}
-            disabled={actions.busy}
-            onClick={() =>
-              actions.onReturn(
-                oldest.itemCharacterId,
-                copyCountForStack(countDraft, row.holdingCount)
-              )
-            }
-          >
-            Return
-          </Button>
-        ) : null}
+      <div className="flex min-w-0 items-center gap-2">
+        <StackToggle
+          name={name}
+          count={row.holdingCount}
+          open={row.open}
+          panelId={panelId}
+          onToggle={onToggle}
+          surface="modal"
+        >
+          <span className="text-sm text-white">{name}</span>
+          <span className="block text-xs text-white/60">
+            Qty {row.holdingCount} · {formatWeightKgCell(row.totalWeightKg)}
+          </span>
+        </StackToggle>
       </div>
-      {!actions.readOnly ? (
-        <ItemDetailCopyCountField
-          id={`${panelId}-return-count`}
+      {row.open && !actions.readOnly ? (
+        <ModalStackCountAction
+          oldestId={oldest.itemCharacterId}
           stackSize={row.holdingCount}
-          value={countDraft}
-          onChange={setCountDraft}
-          disabled={actions.busy}
+          fieldId={`${panelId}-return-count`}
+          actionLabel="Return"
+          busy={actions.busy}
+          onAction={actions.onReturn}
         />
       ) : null}
       {row.open ? (
@@ -197,7 +200,7 @@ function BotPlacedStack({
   );
 }
 
-/** Bot cargo or bot-carried as Stacks. Return takes a count from a Stack. */
+/** Bot cargo or bot-carried as Stacks. Return takes a count from an open Stack. */
 export function BotPlacedStackList({
   title,
   summary,

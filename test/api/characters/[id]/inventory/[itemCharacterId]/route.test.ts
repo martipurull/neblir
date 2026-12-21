@@ -671,6 +671,23 @@ describe("/api/characters/[id]/inventory/[itemCharacterId] PATCH", () => {
     });
   });
 
+  it("clears bot slots when taking a bot-equipped copy with you", async () => {
+    mockHolding({
+      itemLocation: "bot-carried:bot-1",
+      botEquipSlots: ["HAND"],
+    });
+    const response = await patchInventory({ action: "take" });
+    expect(response.status).toBe(200);
+    expect(itemCharacterUpdateManyMock).toHaveBeenCalledWith({
+      where: { id: { in: ["ic-1"] } },
+      data: {
+        itemLocation: "carried",
+        stashGameId: null,
+        botEquipSlots: [],
+      },
+    });
+  });
+
   it("unequips a worn item when it is left at a place", async () => {
     mockHolding({ equipSlots: ["HAND"], isEquipped: true });
     const response = await patchInventory({

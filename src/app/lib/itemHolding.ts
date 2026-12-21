@@ -374,8 +374,8 @@ export function copiesForCount<T extends ItemHoldingStackMember>(args: {
 }
 
 export type CopiesForCountResult<T> =
-  | { ok: true; copies: T[] }
-  | { ok: false; message: string };
+  | { ok: true; copies: T[]; message?: never }
+  | { ok: false; message: string; copies?: never };
 
 /** {@link copiesForCount}, with a refused count returned as its message. */
 export function tryCopiesForCount<T extends ItemHoldingStackMember>(args: {

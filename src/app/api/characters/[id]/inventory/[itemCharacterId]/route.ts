@@ -97,6 +97,7 @@ async function saveHoldingsPlace(
     itemLocation: string;
     stashGameId: string | null;
     equipSlots?: string[];
+    botEquipSlots?: string[];
     isEquipped?: boolean;
   }
 ) {
@@ -305,7 +306,12 @@ export const PATCH = auth(async (request: AuthNextRequest, { params }) => {
       if (!copies.ok) return errorResponse(copies.message, 409);
       await saveHoldingsPlace(
         copies.copies.map((copy) => copy.id),
-        carriedHoldingWrite()
+        {
+          ...carriedHoldingWrite(),
+          ...((entry.botEquipSlots?.length ?? 0) > 0
+            ? { botEquipSlots: [] }
+            : {}),
+        }
       );
     } else if (action === "leave") {
       const copies = tryCopiesForCount({

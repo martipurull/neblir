@@ -52,6 +52,7 @@ export function ItemDetailModal({
   rollPrivacy,
   onEditUniqueItem,
   vehicleNamesById,
+  botNamesById,
   stashNames = [],
   stackSize = 1,
 }: ItemDetailModalProps) {
@@ -117,8 +118,10 @@ export function ItemDetailModal({
   const carried = isItemCarried(entry);
   const displayLocation = carried
     ? "On hand"
-    : (formatItemLocationLabel(entry.itemLocation, { vehicleNamesById }) ??
-      "—");
+    : (formatItemLocationLabel(entry.itemLocation, {
+        vehicleNamesById,
+        botNamesById,
+      }) ?? "—");
 
   const itemImageKey =
     entry.item && "imageKey" in entry.item

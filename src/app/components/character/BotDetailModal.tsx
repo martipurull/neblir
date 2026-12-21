@@ -27,10 +27,12 @@ import type { BotAttributeRoll } from "@/app/lib/botAttributeRoll";
 import type { BotCombatValue } from "@/app/lib/botCombat";
 import type { RollPrivacyOptions } from "@/app/lib/roll-privacy";
 import { InitiativeOrderModal } from "@/app/components/combat/InitiativeOrderModal";
+import { ItemDetailModal } from "@/app/components/character/ItemDetailModal";
 import { BotPlacementSection } from "@/app/components/character/BotPlacementSection";
 import { BotSpeedReadout } from "@/app/components/character/BotSpeedReadout";
 import { botCondition } from "@/app/lib/botTracks";
 import { formatWeightKgForDisplay } from "@/app/lib/carryWeightUtils";
+import { stackSizeForCopy } from "@/app/lib/itemHolding";
 import { DangerConfirmModal } from "@/app/components/shared/DangerConfirmModal";
 import type { BotHolding } from "@/app/lib/types/bot";
 import type { GameDetail } from "@/app/lib/types/game";
@@ -43,7 +45,7 @@ import {
   updateCharacterBotHolding,
 } from "@/lib/api/bots";
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyedMutator } from "swr";
 import type { CharacterDetail, ItemCharacter } from "@/app/lib/types/character";
 
@@ -58,7 +60,11 @@ type BotDetailModalProps = {
   gameId?: string | null;
   rollPrivacy?: RollPrivacyOptions;
   resolveGiveRecipientsAction?: () => Promise<SelectDropdownOption[]>;
+  resolveItemGiveRecipientsAction?: (
+    entry: ItemCharacter
+  ) => Promise<SelectDropdownOption[]>;
   onEditUniqueAction?: () => void;
+  onEditUniqueItemAction?: (uniqueItemId: string) => void;
   initiativeGameDetails?: GameDetail[];
   initiativeGamesLoading?: boolean;
   onInitiativeRegisteredAction?: () => void | Promise<void>;
@@ -85,7 +91,9 @@ function BotDetailModalBody({
   gameId = null,
   rollPrivacy = { allowPrivateRoll: false, defaultPrivateRoll: false },
   resolveGiveRecipientsAction,
+  resolveItemGiveRecipientsAction,
   onEditUniqueAction,
+  onEditUniqueItemAction,
   initiativeGameDetails = [],
   initiativeGamesLoading = false,
   onInitiativeRegisteredAction,
@@ -105,6 +113,14 @@ function BotDetailModalBody({
   const [initiativeOpen, setInitiativeOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [orderGameId, setOrderGameId] = useState<string | null>(null);
+  const [itemDetailId, setItemDetailId] = useState<string | null>(null);
+  const itemDetailEntry = useMemo(
+    () =>
+      itemDetailId
+        ? (inventory.find((row) => row.id === itemDetailId) ?? null)
+        : null,
+    [inventory, itemDetailId]
+  );
   const hp = useHoldingCurrentHpDraft(
     holding.currentHp,
     holding.effectiveMaxHp
@@ -449,6 +465,7 @@ function BotDetailModalBody({
             inventory={inventory}
             readOnly={readOnly}
             onChanged={() => mutateAction()}
+            onOpenItemDetail={readOnly ? undefined : setItemDetailId}
           />
 
           <section className="space-y-2 rounded-md border border-white/10 bg-white/5 p-3">
@@ -603,6 +620,30 @@ function BotDetailModalBody({
           onRolled={() => {
             void mutateAction();
           }}
+        />
+      ) : null}
+      {!readOnly && itemDetailEntry ? (
+        <ItemDetailModal
+          key={`bot-item-detail-${itemDetailEntry.id}`}
+          isOpen={Boolean(itemDetailEntry)}
+          onClose={() => setItemDetailId(null)}
+          entry={itemDetailEntry}
+          characterId={characterId}
+          gameId={gameId}
+          mutate={mutateAction}
+          stackSize={stackSizeForCopy(itemDetailEntry.id, inventory)}
+          resolveGiveRecipients={resolveItemGiveRecipientsAction}
+          rollPrivacy={rollPrivacy}
+          onEditUniqueItem={
+            itemDetailEntry.sourceType === "UNIQUE_ITEM" &&
+            onEditUniqueItemAction
+              ? () => {
+                  onEditUniqueItemAction(itemDetailEntry.itemId);
+                  setItemDetailId(null);
+                }
+              : undefined
+          }
+          botNamesById={{ [holding.id]: holding.displayName }}
         />
       ) : null}
     </>

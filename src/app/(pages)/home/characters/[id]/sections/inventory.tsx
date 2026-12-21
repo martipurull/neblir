@@ -18,10 +18,10 @@ import {
   getWornGearCarryWeightSavings,
   isOverCarryLimit,
 } from "@/app/lib/carryWeightUtils";
-import { isGiveItemRecipientInGame } from "@/app/lib/gmUtils";
 import type { RollPrivacyOptions } from "@/app/lib/roll-privacy";
 import type { StashRename } from "@/app/lib/stashPlace";
-import { getGameById, renameGameStash } from "@/lib/api/game";
+import { renameGameStash } from "@/lib/api/game";
+import { resolveItemGiveRecipientsForCharacter } from "./resolveItemGiveRecipients";
 import { EquipErrorModal } from "@/app/components/character/EquipErrorModal";
 import { patchCharacterInventoryEntryAndMutate } from "@/lib/api/characterInventoryMutate";
 import { getUserSafeErrorMessage } from "@/lib/userSafeError";
@@ -209,55 +209,9 @@ function InventorySectionContent({
   };
 
   const resolveGiveRecipients = useCallback(
-    async (entry: InventoryEntry) => {
-      const selfId = character.id;
-      const linked = character.games?.map((g) => g.gameId) ?? [];
-      let restrictGameId: string | null = null;
-      if (entry.sourceType === "CUSTOM_ITEM") {
-        const gid = (entry.item as { gameId?: string } | null)?.gameId;
-        if (gid) restrictGameId = gid;
-      }
-      if (entry.sourceType === "UNIQUE_ITEM") {
-        const gid = (entry.item as { gameId?: string } | null)?.gameId;
-        if (gid) restrictGameId = gid;
-      }
-      const gameIdSet = new Set(linked);
-      if (restrictGameId != null) gameIdSet.add(restrictGameId);
-      const gameIds = [...gameIdSet];
-      if (gameIds.length === 0) return [];
-
-      const games = await Promise.all(gameIds.map((id) => getGameById(id)));
-
-      const restrictSet =
-        restrictGameId != null
-          ? new Set(
-              (
-                games.find((g) => g.id === restrictGameId)?.characters ?? []
-              ).map((c) => c.character.id)
-            )
-          : null;
-
-      const byId = new Map<string, string>();
-      for (const game of games) {
-        if (!game) continue;
-        for (const gc of game.characters ?? []) {
-          const c = gc.character;
-          if (!isGiveItemRecipientInGame(gc, game, selfId)) continue;
-          if (restrictSet != null && !restrictSet.has(c.id)) continue;
-          const label =
-            [c.name, c.surname ?? ""]
-              .filter((s) => String(s).trim())
-              .join(" ")
-              .trim() || c.id;
-          if (!byId.has(c.id)) byId.set(c.id, label);
-        }
-      }
-
-      return [...byId.entries()]
-        .map(([value, label]) => ({ value, label }))
-        .sort((a, b) => a.label.localeCompare(b.label));
-    },
-    [character.id, character.games]
+    (entry: InventoryEntry) =>
+      resolveItemGiveRecipientsForCharacter(character, entry),
+    [character]
   );
 
   const canRenameStash = !readOnly && activeGameId != null && mutate != null;
@@ -431,6 +385,7 @@ function InventorySectionContent({
               : undefined
           }
           vehicleNamesById={vehicleNamesById}
+          botNamesById={botNamesById}
         />
       )}
 

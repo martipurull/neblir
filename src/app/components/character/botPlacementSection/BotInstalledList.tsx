@@ -11,6 +11,7 @@ export function BotInstalledList({
   readOnly,
   busy,
   onReturn,
+  onOpenItemDetail,
 }: {
   items: BotPlacedStackMember[];
   installedCount: number;
@@ -18,6 +19,7 @@ export function BotInstalledList({
   readOnly: boolean;
   busy: boolean;
   onReturn: (itemCharacterId: string, count: number) => void;
+  onOpenItemDetail?: (itemCharacterId: string) => void;
 }) {
   const overCap =
     maxInstalledItems != null && installedCount > maxInstalledItems;
@@ -50,6 +52,7 @@ export function BotInstalledList({
               readOnly={readOnly}
               busy={busy}
               onReturn={onReturn}
+              onOpenItemDetail={onOpenItemDetail}
             />
           ))}
         </ul>

@@ -22,6 +22,7 @@ type BotPlacementSectionProps = {
   inventory: ItemCharacter[];
   readOnly?: boolean;
   onChanged: () => Promise<unknown>;
+  onOpenItemDetail?: (itemCharacterId: string) => void;
 };
 
 function cargoSummary(holding: BotHolding): string {
@@ -43,6 +44,7 @@ export function BotPlacementSection({
   inventory,
   readOnly = false,
   onChanged,
+  onOpenItemDetail,
 }: BotPlacementSectionProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -80,6 +82,7 @@ export function BotPlacementSection({
     openByKey,
     onToggleStack: setInventoryStackOpen,
     onReturn: returnToCarried,
+    onOpenItemDetail,
   };
 
   return (
@@ -96,18 +99,25 @@ export function BotPlacementSection({
         items={botPlacedStackMembers(
           holding.installedItems,
           "installed",
-          holding.id
+          holding.id,
+          inventory
         )}
         installedCount={holding.installedCount}
         maxInstalledItems={maxInstalledItems}
         readOnly={readOnly}
         busy={busy}
         onReturn={returnToCarried}
+        onOpenItemDetail={onOpenItemDetail}
       />
       <BotPlacedStackList
         title="Cargo"
         summary={cargoSummary(holding)}
-        items={botPlacedStackMembers(holding.cargoItems, "cargo", holding.id)}
+        items={botPlacedStackMembers(
+          holding.cargoItems,
+          "cargo",
+          holding.id,
+          inventory
+        )}
         panelIdPrefix={`bot-cargo-stack-${holding.id}`}
         {...stackListProps}
       />
@@ -117,7 +127,8 @@ export function BotPlacementSection({
         items={botPlacedStackMembers(
           holding.carriedItems,
           "carried",
-          holding.id
+          holding.id,
+          inventory
         )}
         panelIdPrefix={`bot-carried-stack-${holding.id}`}
         onEquip={(itemCharacterId, action, slot) =>
