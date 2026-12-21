@@ -178,7 +178,6 @@ describe("POST /api/characters/[id]/unique-items", () => {
         characterId: "char-1",
         sourceType: "UNIQUE_ITEM",
         itemId: "unique-1",
-        quantity: 1,
         currentUses: 0,
         status: "FUNCTIONAL",
         customName: null,

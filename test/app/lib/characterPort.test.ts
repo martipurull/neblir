@@ -117,9 +117,18 @@ function officialSource(): CharacterPortSource {
         id: "hold-carried",
         sourceType: "GLOBAL_ITEM",
         itemId: "item-pack",
-        quantity: 2,
         isEquipped: true,
         equipSlots: ["BODY"],
+        status: "FUNCTIONAL",
+        itemLocation: "Dock seven",
+        stashGameId: "stash-game-left-behind",
+      },
+      {
+        id: "hold-carried-2",
+        sourceType: "GLOBAL_ITEM",
+        itemId: "item-pack",
+        isEquipped: false,
+        equipSlots: [],
         status: "FUNCTIONAL",
         itemLocation: "Dock seven",
         stashGameId: "stash-game-left-behind",
@@ -389,7 +398,6 @@ describe("character port", () => {
         id: "hold-missing",
         sourceType: "GLOBAL_ITEM",
         itemId: "item-gone",
-        quantity: 1,
       },
     ];
     source.vehicles = [];
@@ -430,7 +438,6 @@ describe("character port", () => {
           id: "hold-blade",
           sourceType: "UNIQUE_ITEM",
           itemId: "unique-blade",
-          quantity: 1,
         },
       ],
       vehicles: [
@@ -555,7 +562,6 @@ describe("character port", () => {
           id: "hold-pack",
           sourceType: "CUSTOM_ITEM",
           itemId: "custom-pack",
-          quantity: 1,
         },
       ],
       vehicles: [

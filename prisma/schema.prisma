@@ -493,7 +493,6 @@ model ItemCharacter {
   sourceType ItemSourceType
   itemId     String         @db.ObjectId
 
-  quantity      Int        @default(1)
   currentUses   Int        @default(0)
   isEquipped    Boolean    @default(false)
   equipSlots    String[]   @default([])

@@ -29,14 +29,12 @@ export class VehicleCargoConflictError extends VehicleDomainError {
 }
 
 function toCargoItem(entry: HydratedItemCharacter): VehicleCargoItem {
-  const quantity = entry.quantity ?? 1;
   const unitWeight = entry.item?.weight ?? 0;
   return {
     itemCharacterId: entry.id,
-    quantity,
     customName: entry.customName,
     status: entry.status,
-    weightKg: unitWeight * quantity,
+    weightKg: unitWeight,
     item: entry.item
       ? {
           id: entry.item.id,

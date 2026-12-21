@@ -87,7 +87,6 @@ export const itemCharacterSchema = z.object({
   characterId: z.string(),
   sourceType: itemSourceTypeSchema,
   itemId: z.string(),
-  quantity: z.number(),
   currentUses: z.number().optional().default(0),
   isEquipped: z.boolean(),
   equipSlots: z.array(equipSlotSchema).optional().default([]),

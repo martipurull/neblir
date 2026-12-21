@@ -17,7 +17,6 @@ describe("getApiSlotCapacity", () => {
 describe("isWithinSlotCapacity", () => {
   const brainItem = (id: string, equipSlots: string[]) => ({
     id,
-    quantity: 1,
     equipSlots,
     item: { equipSlotTypes: ["BRAIN"], equipSlotCost: 1 },
   });

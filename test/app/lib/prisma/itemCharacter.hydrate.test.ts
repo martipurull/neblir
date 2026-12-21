@@ -34,7 +34,6 @@ function holding(
 ): ItemCharacter {
   return {
     characterId: "char-1",
-    quantity: 1,
     currentUses: 0,
     isEquipped: false,
     equipSlots: [],

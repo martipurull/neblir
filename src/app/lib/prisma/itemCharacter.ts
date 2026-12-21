@@ -104,7 +104,7 @@ export async function addItemCopies(
   const count = options?.count ?? 1;
   if (!Number.isInteger(count) || count < 1 || count > MAX_ITEM_HOLDING_COUNT) {
     throw new AddItemCopiesError(
-      `Quantity must be from 1 to ${MAX_ITEM_HOLDING_COUNT}.`,
+      `Count must be from 1 to ${MAX_ITEM_HOLDING_COUNT}.`,
       400
     );
   }
@@ -133,7 +133,6 @@ function freshItemCopy(
     characterId,
     sourceType,
     itemId,
-    quantity: 1,
     currentUses: maxUses ?? 0,
     isEquipped: false,
     equipSlots: [],

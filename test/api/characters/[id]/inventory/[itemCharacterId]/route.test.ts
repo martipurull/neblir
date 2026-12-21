@@ -235,7 +235,7 @@ describe("/api/characters/[id]/inventory/[itemCharacterId] PATCH", () => {
   it("clears vehicle mounts when an item is left", async () => {
     characterBelongsToUserMock.mockResolvedValue(true);
     getCharacterInventoryMock.mockResolvedValue([
-      { id: "ic-1", quantity: 1, equipSlots: [], itemLocation: "carried" },
+      { id: "ic-1", equipSlots: [], itemLocation: "carried" },
     ]);
     vehicleMountedItemDeleteManyMock.mockResolvedValue({ count: 1 });
     botInstalledItemDeleteManyMock.mockResolvedValue({ count: 0 });
@@ -263,7 +263,7 @@ describe("/api/characters/[id]/inventory/[itemCharacterId] PATCH", () => {
   it("refuses a bot placement location from the inventory row", async () => {
     characterBelongsToUserMock.mockResolvedValue(true);
     getCharacterInventoryMock.mockResolvedValue([
-      { id: "ic-1", quantity: 1, equipSlots: [], itemLocation: "carried" },
+      { id: "ic-1", equipSlots: [], itemLocation: "carried" },
     ]);
     const { PATCH } =
       await import("@/app/api/characters/[id]/inventory/[itemCharacterId]/route");
@@ -467,9 +467,9 @@ describe("/api/characters/[id]/inventory/[itemCharacterId] PATCH", () => {
     characterBelongsToUserMock.mockResolvedValue(true);
     getCharacterInventoryMock.mockReset();
     getCharacterInventoryMock
-      .mockResolvedValueOnce([{ id: "ic-1", quantity: 1, equipSlots: [] }])
+      .mockResolvedValueOnce([{ id: "ic-1", equipSlots: [] }])
       .mockResolvedValueOnce([
-        { id: "ic-1", quantity: 1, equipSlots: [], customName: "Lucky blade" },
+        { id: "ic-1", equipSlots: [], customName: "Lucky blade" },
       ]);
     updateItemCharacterMock.mockResolvedValue({});
     const { PATCH } =
@@ -488,8 +488,8 @@ describe("/api/characters/[id]/inventory/[itemCharacterId] PATCH", () => {
     });
 
     getCharacterInventoryMock
-      .mockResolvedValueOnce([{ id: "ic-1", quantity: 1, equipSlots: [] }])
-      .mockResolvedValueOnce([{ id: "ic-1", quantity: 1, equipSlots: [] }]);
+      .mockResolvedValueOnce([{ id: "ic-1", equipSlots: [] }])
+      .mockResolvedValueOnce([{ id: "ic-1", equipSlots: [] }]);
     const clearResponse = await invokeRoute(
       PATCH,
       makeAuthedRequest(

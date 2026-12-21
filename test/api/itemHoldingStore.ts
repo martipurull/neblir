@@ -7,7 +7,6 @@ export type StoredItemHolding = {
   characterId: string;
   sourceType: ItemSourceType;
   itemId: string;
-  quantity: number;
   currentUses: number;
   isEquipped: boolean;
   equipSlots: string[];
@@ -81,7 +80,6 @@ export function createItemHoldingStore() {
   function toHolding(data: HoldingCreate): StoredItemHolding {
     return {
       id: data.id ?? `ic-${nextId++}`,
-      quantity: 1,
       currentUses: 0,
       isEquipped: false,
       equipSlots: [],

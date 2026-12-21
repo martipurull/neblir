@@ -61,7 +61,6 @@ function holding(
     characterId: CHAR_ID,
     sourceType: "GLOBAL_ITEM",
     itemId: GRENADE_ID,
-    quantity: 1,
     currentUses: 0,
     isEquipped: false,
     equipSlots: [],
@@ -253,7 +252,11 @@ describe("getCharacter", () => {
       "Grenade",
     ]);
     expect(character?.vehicles[0]?.cargoItems[0]?.item?.name).toBe("Grenade");
+    expect(character?.vehicles[0]?.cargoItems[0]?.weightKg).toBe(0.4);
+    expect(character?.vehicles[0]?.cargoItems).toHaveLength(1);
     expect(character?.bots[0]?.cargoItems[0]?.item?.name).toBe("Grenade");
+    expect(character?.bots[0]?.cargoItems[0]?.weightKg).toBe(0.4);
+    expect(character?.bots[0]?.cargoItems).toHaveLength(1);
 
     const grenadeLookups = [
       ...idsFromFindMany(itemFindMany),

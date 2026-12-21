@@ -363,7 +363,6 @@ describe("expandItemHoldingStack", () => {
     expect(copies[1]?.id).toBeNull();
     expect(copies[2]?.id).toBeNull();
     for (const copy of copies) {
-      expect(copy.quantity).toBe(1);
       expect(copy.itemLocation).toBe("Indira's Flat");
       expect(copy.stashGameId).toBe("game-1");
       expect(copy.customName).toBe("Lucky");

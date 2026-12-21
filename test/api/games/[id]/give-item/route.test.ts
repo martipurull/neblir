@@ -154,7 +154,6 @@ describe("POST /api/games/[id]/give-item", () => {
       expect.objectContaining({
         sourceType: "GLOBAL_ITEM",
         itemId: "i-1",
-        quantity: 1,
         currentUses: 4,
         status: "FUNCTIONAL",
         customName: null,
@@ -187,7 +186,6 @@ describe("POST /api/games/[id]/give-item", () => {
     const fresh = holdings.filter((row) => row.id !== existing.id);
     for (const copy of fresh) {
       expect(copy).toMatchObject({
-        quantity: 1,
         currentUses: 4,
         status: "FUNCTIONAL",
         customName: null,

@@ -25,7 +25,6 @@ export type StoredInventoryHolding = {
   customName?: string | null;
   equipSlots?: string[] | null;
   botEquipSlots?: string[] | null;
-  quantity?: number;
   item?: {
     name?: string | null;
     weight?: number | null;

@@ -9,7 +9,6 @@ function gun(args: { id: string; currentUses: number }): ItemCharacter {
     characterId: "char-1",
     sourceType: "GLOBAL_ITEM",
     itemId: "siike-gun",
-    quantity: 1,
     currentUses: args.currentUses,
     isEquipped: true,
     equipSlots: ["HAND"],

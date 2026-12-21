@@ -26,7 +26,6 @@ function weapon(args: {
     characterId: "char-1",
     sourceType: "GLOBAL_ITEM",
     itemId: args.id,
-    quantity: 1,
     currentUses: args.currentUses ?? 0,
     isEquipped: (args.equipSlots?.length ?? 0) > 0,
     equipSlots: args.equipSlots ?? [],

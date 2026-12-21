@@ -180,7 +180,6 @@ async function loadCharacter(
         id: row.id,
         sourceType: row.sourceType,
         itemId: row.itemId,
-        quantity: row.quantity,
         currentUses: row.currentUses,
         isEquipped: row.isEquipped,
         equipSlots: row.equipSlots,

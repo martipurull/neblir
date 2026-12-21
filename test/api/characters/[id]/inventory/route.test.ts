@@ -127,7 +127,6 @@ describe("/api/characters/[id]/inventory handlers", () => {
       expect.objectContaining({
         sourceType: "GLOBAL_ITEM",
         itemId: "grenade",
-        quantity: 1,
         currentUses: 3,
         status: "FUNCTIONAL",
         customName: null,
@@ -152,7 +151,6 @@ describe("/api/characters/[id]/inventory handlers", () => {
     expect(new Set(copies.map((copy) => copy.id)).size).toBe(5);
     for (const copy of copies) {
       expect(copy).toMatchObject({
-        quantity: 1,
         currentUses: 3,
         status: "FUNCTIONAL",
         customName: null,

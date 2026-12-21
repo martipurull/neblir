@@ -67,9 +67,6 @@ describe("stack expansion handoff", () => {
     ]);
     expect(plan.stacks[0]?.copies[0]?.id).toBe("hold-1");
     expect(plan.stacks[0]?.copies).toHaveLength(5);
-    expect(plan.stacks[0]?.copies.every((copy) => copy.quantity === 1)).toBe(
-      true
-    );
   });
 
   it("skips a holding already at quantity 1", () => {

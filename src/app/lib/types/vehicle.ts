@@ -311,7 +311,6 @@ export type VehicleMountedItem = z.infer<typeof vehicleMountedItemSchema>;
 
 const vehicleCargoItemSchema = z.object({
   itemCharacterId: z.string(),
-  quantity: z.number().int(),
   customName: z.string().optional().nullable(),
   status: z.string(),
   weightKg: z.number(),

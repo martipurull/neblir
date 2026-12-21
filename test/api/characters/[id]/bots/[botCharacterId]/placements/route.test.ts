@@ -24,7 +24,6 @@ type Stack = {
   characterId: string;
   itemId: string;
   sourceType: "GLOBAL_ITEM" | "UNIQUE_ITEM" | "CUSTOM_ITEM";
-  quantity: number;
   itemLocation: string | null;
   customName: string | null;
   status: "FUNCTIONAL";
@@ -130,17 +129,6 @@ function applyUpdate<T extends { id: string }>(
   const row = rows.find((entry) => entry.id === where.id);
   if (!row) throw new Error(`Missing row ${where.id}`);
   for (const [key, value] of Object.entries(data)) {
-    if (
-      key === "quantity" &&
-      value != null &&
-      typeof value === "object" &&
-      "increment" in value
-    ) {
-      (row as unknown as { quantity: number }).quantity += (
-        value as { increment: number }
-      ).increment;
-      continue;
-    }
     (row as Record<string, unknown>)[key] = value;
   }
   return row;
@@ -194,7 +182,6 @@ const prisma = {
         characterId: args.data.characterId,
         itemId: args.data.itemId,
         sourceType: args.data.sourceType,
-        quantity: args.data.quantity,
         itemLocation: args.data.itemLocation,
         customName: args.data.customName ?? null,
         status: args.data.status,
@@ -414,7 +401,6 @@ function addHolding(args: {
     characterId: args.characterId ?? "char-1",
     itemId: args.itemId,
     sourceType: args.sourceType ?? "GLOBAL_ITEM",
-    quantity: 1,
     itemLocation: args.itemLocation ?? "carried",
     customName: null,
     status: "FUNCTIONAL",
@@ -488,7 +474,6 @@ function characterCarryKg(characterId: string): number {
           0;
         return {
           itemLocation: row.itemLocation,
-          quantity: row.quantity,
           equipSlots: row.equipSlots,
           item: { weight, name: catalogue?.name ?? "Item", equipSlotTypes: [] },
         };

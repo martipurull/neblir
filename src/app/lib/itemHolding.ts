@@ -117,7 +117,6 @@ export type ItemHoldingCopy = {
   characterId: string;
   sourceType: string;
   itemId: string;
-  quantity: 1;
   currentUses: number;
   isEquipped: boolean;
   equipSlots: string[];
@@ -497,7 +496,6 @@ function copyFromStack(
     characterId: holding.characterId,
     sourceType: holding.sourceType,
     itemId: holding.itemId,
-    quantity: 1,
     currentUses,
     isEquipped: equipSlots.length > 0,
     equipSlots,

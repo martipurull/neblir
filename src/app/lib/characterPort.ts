@@ -477,7 +477,6 @@ export type SourceItemHolding = {
   id: string;
   sourceType: "GLOBAL_ITEM" | "CUSTOM_ITEM" | "UNIQUE_ITEM" | "STANDALONE";
   itemId: string;
-  quantity?: number;
   currentUses?: number;
   isEquipped?: boolean;
   equipSlots?: string[];
@@ -1440,13 +1439,12 @@ async function expandPortHoldings(
   };
 }
 
-function stackedItemHolding(row: SourceItemHolding): StackedPortItemHolding {
+function portItemHolding(row: SourceItemHolding): PortItemHolding {
   const unique = row.sourceType !== "GLOBAL_ITEM";
   return {
     localId: row.id,
     sourceType: unique ? "UNIQUE_ITEM" : "GLOBAL_ITEM",
     recordId: row.itemId,
-    quantity: row.quantity ?? 1,
     currentUses: row.currentUses ?? 0,
     isEquipped: row.isEquipped ?? false,
     equipSlots: row.equipSlots ?? [],
@@ -1792,29 +1790,6 @@ export async function exportCharacterPort(
       ),
     });
   }
-  const holdings = await expandPortHoldings(
-    {
-      inventory: (source.inventory ?? []).map(stackedItemHolding),
-      mounts: (source.mounts ?? []).map((mount) => ({
-        vehicleLocalId: mount.vehicleCharacterId,
-        itemLocalId: mount.itemCharacterId,
-        mountSlot: mount.mountSlot ?? null,
-      })),
-      installs: (source.installs ?? []).map((install) => ({
-        botLocalId: install.botCharacterId,
-        itemLocalId: install.itemCharacterId,
-      })),
-      uniqueItems: embedded.items,
-      otherLocalIds: [
-        ...(source.vehicles ?? []).map((vehicle) => vehicle.id),
-        ...(source.bots ?? []).map((bot) => bot.id),
-        ...embedded.vehicles.map((vehicle) => vehicle.localId),
-        ...embedded.bots.map((bot) => bot.localId),
-      ],
-    },
-    characterId,
-    gateway
-  );
   const built = {
     kind: "neblir.character-port" as const,
     version: 2 as const,
@@ -1829,11 +1804,18 @@ export async function exportCharacterPort(
     wallet: source.wallet ?? [],
     paths,
     features: source.features ?? [],
-    inventory: holdings.inventory,
+    inventory: (source.inventory ?? []).map(portItemHolding),
     vehicles: (source.vehicles ?? []).map(vehicleHolding),
     bots: (source.bots ?? []).map(botHolding),
-    mounts: holdings.mounts,
-    installs: holdings.installs,
+    mounts: (source.mounts ?? []).map((mount) => ({
+      vehicleLocalId: mount.vehicleCharacterId,
+      itemLocalId: mount.itemCharacterId,
+      mountSlot: mount.mountSlot ?? null,
+    })),
+    installs: (source.installs ?? []).map((install) => ({
+      botLocalId: install.botCharacterId,
+      itemLocalId: install.itemCharacterId,
+    })),
     uniqueItems,
     uniqueVehicles,
     uniqueBots,
