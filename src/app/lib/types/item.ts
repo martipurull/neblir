@@ -413,6 +413,12 @@ export const itemHoldingCountSchema = z
   .max(MAX_ITEM_HOLDING_COUNT)
   .default(1);
 
+/** A request body that only carries a count. A missing body is a count of 1. */
+export const itemHoldingCountBodySchema = z
+  .object({ count: itemHoldingCountSchema })
+  .nullish()
+  .transform((body) => body ?? { count: 1 });
+
 // ---- Add to inventory ----
 
 export const addToInventorySchema = z.object({

@@ -7,7 +7,7 @@ import {
   retrieveItemFromVehicleCargo,
   VehicleCargoConflictError,
 } from "@/app/lib/prisma/vehicleCargo";
-import { retrieveVehicleCargoSchema } from "@/app/lib/types/vehicle";
+import { itemHoldingCountBodySchema } from "@/app/lib/types/item";
 import type { AuthNextRequest } from "@/app/lib/types/api";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
@@ -46,7 +46,7 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       return errorResponse("This is not one of your characters.", 403);
     }
 
-    const parsed = retrieveVehicleCargoSchema.safeParse(
+    const parsed = itemHoldingCountBodySchema.safeParse(
       await request.json().catch(() => null)
     );
     if (!parsed.success) {

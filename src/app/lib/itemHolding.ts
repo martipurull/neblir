@@ -363,6 +363,26 @@ export function copiesForCount<T extends ItemHoldingStackMember>(args: {
   return [opened, ...rest].slice(0, args.count);
 }
 
+export type CopiesForCountResult<T> =
+  | { ok: true; copies: T[] }
+  | { ok: false; message: string };
+
+/** {@link copiesForCount}, with a refused count returned as its message. */
+export function tryCopiesForCount<T extends ItemHoldingStackMember>(args: {
+  openedId: string;
+  holdings: readonly T[];
+  count: number;
+}): CopiesForCountResult<T> {
+  try {
+    return { ok: true, copies: copiesForCount(args) };
+  } catch (error) {
+    if (error instanceof ItemHoldingCountError) {
+      return { ok: false, message: error.message };
+    }
+    throw error;
+  }
+}
+
 function splitCharges(pool: number, copyCount: number): number[] {
   const safePool = Math.max(0, pool);
   const base = Math.floor(safePool / copyCount);

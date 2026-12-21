@@ -16,6 +16,7 @@ import {
   projectStackPickerChoices,
   readInventoryStackOpen,
   stackSizeForCopy,
+  tryCopiesForCount,
   writeInventoryStackOpen,
   type InventoryStackOpenStorage,
   type ItemHoldingCopy,
@@ -272,6 +273,34 @@ describe("copiesForCount", () => {
     expect(() =>
       copiesForCount({ openedId: "a", holdings: stack, count: 100 })
     ).toThrow(ItemHoldingCountError);
+  });
+});
+
+describe("tryCopiesForCount", () => {
+  const stack = [member({ id: "b" }), member({ id: "a" })];
+
+  it("returns the copies in copy order", () => {
+    const result = tryCopiesForCount({
+      openedId: "b",
+      holdings: stack,
+      count: 2,
+    });
+    expect(result.ok && result.copies.map((holding) => holding.id)).toEqual([
+      "b",
+      "a",
+    ]);
+  });
+
+  it("returns the refusal message instead of throwing", () => {
+    expect(
+      tryCopiesForCount({ openedId: "a", holdings: stack, count: 3 })
+    ).toEqual({ ok: false, message: "Count is larger than this Stack" });
+    expect(
+      tryCopiesForCount({ openedId: "gone", holdings: stack, count: 1 })
+    ).toEqual({
+      ok: false,
+      message: "That copy is no longer in this inventory",
+    });
   });
 });
 

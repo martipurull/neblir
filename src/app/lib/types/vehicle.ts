@@ -370,12 +370,6 @@ export const stowVehicleCargoSchema = z.object({
   itemCharacterId: z.string().min(1, "Item is required"),
   count: itemHoldingCountSchema,
 });
-
-export const retrieveVehicleCargoSchema = z
-  .object({ count: itemHoldingCountSchema })
-  .nullish()
-  .transform((body) => body ?? { count: 1 });
-
 export const addVehiclePassengerSchema = z.object({
   passengerCharacterId: z.string().min(1, "Passenger is required"),
 });

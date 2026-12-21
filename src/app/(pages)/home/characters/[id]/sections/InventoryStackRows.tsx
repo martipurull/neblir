@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/app/components/shared/Button";
-import { formatWeightKgForDisplay } from "@/app/lib/carryWeightUtils";
+import { formatWeightKgCell } from "@/app/lib/carryWeightUtils";
 import { getInventoryEntryDisplayName } from "@/app/lib/constants/inventory";
 import type { InventoryLayoutRow } from "@/app/lib/itemHolding";
 import type { ItemCharacter } from "@/app/lib/types/character";
@@ -112,9 +112,7 @@ export function InventoryStackRows(props: InventoryStackRowsProps) {
                 {layoutRow.holdingCount}
               </span>
               <span className="text-right text-sm tabular-nums text-black">
-                {layoutRow.totalWeightKg > 0
-                  ? `${formatWeightKgForDisplay(layoutRow.totalWeightKg)} kg`
-                  : "—"}
+                {formatWeightKgCell(layoutRow.totalWeightKg)}
               </span>
               {props.variant === "stored" ? (
                 <span className="min-w-0 truncate text-right text-sm text-black">

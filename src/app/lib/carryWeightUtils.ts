@@ -122,6 +122,11 @@ export function formatWeightKgForDisplay(value: number): string {
   return s.endsWith(".0") ? s.slice(0, -2) : s;
 }
 
+/** UI: a weight column cell in kg, or "—" when there is no weight. */
+export function formatWeightKgCell(value: number): string {
+  return value > 0 ? `${formatWeightKgForDisplay(value)} kg` : "—";
+}
+
 /** Carry weight ratio (carried / max). Returns 0 if max is 0 or missing. */
 function getCarryWeightRatio(
   carriedWeight: number,

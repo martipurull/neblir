@@ -28,7 +28,7 @@ import { NextResponse } from "next/server";
 import { logger } from "@/logger";
 import { serializeError } from "../../../../shared/errors";
 import { errorResponse } from "../../../../shared/responses";
-import { copiesForCount, ItemHoldingCountError } from "@/app/lib/itemHolding";
+import { tryCopiesForCount } from "@/app/lib/itemHolding";
 import {
   characterIsInGame,
   userHasPlayControl,
@@ -36,6 +36,7 @@ import {
 import { resolveStashPlaceName } from "@/app/lib/stashPlace";
 import {
   isItemInventoryOperational,
+  itemHoldingCountBodySchema,
   itemHoldingCountSchema,
   itemStatusSchema,
 } from "@/app/lib/types/item";
@@ -70,11 +71,6 @@ const patchBodySchema = z.discriminatedUnion("action", [
     customName: z.string().nullable(),
   }),
 ]);
-const discardBodySchema = z
-  .object({ count: itemHoldingCountSchema })
-  .nullish()
-  .transform((body) => body ?? { count: 1 });
-
 type InventoryEntry = {
   id: string;
   equipSlots?: string[];
@@ -113,26 +109,6 @@ async function saveHoldingsPlace(
       data,
     });
   });
-}
-
-type CopyIdsResult =
-  | { ok: true; ids: string[] }
-  | { ok: false; message: string };
-
-function copyIdsForCount(
-  inventory: Parameters<typeof copiesForCount>[0]["holdings"],
-  openedId: string,
-  count: number
-): CopyIdsResult {
-  try {
-    const copies = copiesForCount({ openedId, holdings: inventory, count });
-    return { ok: true, ids: copies.map((copy) => copy.id) };
-  } catch (error) {
-    if (error instanceof ItemHoldingCountError) {
-      return { ok: false, message: error.message };
-    }
-    throw error;
-  }
 }
 
 async function syncCombatInformation(characterId: string) {
@@ -321,19 +297,22 @@ export const PATCH = auth(async (request: AuthNextRequest, { params }) => {
         isEquipped: updatedSlots.length > 0,
       });
     } else if (action === "take") {
-      const copies = copyIdsForCount(
-        inventory,
-        itemCharacterId,
-        parsed.data.count
-      );
+      const copies = tryCopiesForCount({
+        openedId: itemCharacterId,
+        holdings: inventory,
+        count: parsed.data.count,
+      });
       if (!copies.ok) return errorResponse(copies.message, 409);
-      await saveHoldingsPlace(copies.ids, carriedHoldingWrite());
-    } else if (action === "leave") {
-      const copies = copyIdsForCount(
-        inventory,
-        itemCharacterId,
-        parsed.data.count
+      await saveHoldingsPlace(
+        copies.copies.map((copy) => copy.id),
+        carriedHoldingWrite()
       );
+    } else if (action === "leave") {
+      const copies = tryCopiesForCount({
+        openedId: itemCharacterId,
+        holdings: inventory,
+        count: parsed.data.count,
+      });
       if (!copies.ok) return errorResponse(copies.message, 409);
       const gameId = parsed.data.gameId ?? null;
       const placeName = parsed.data.placeName;
@@ -353,10 +332,15 @@ export const PATCH = auth(async (request: AuthNextRequest, { params }) => {
       if (!resolved.ok) {
         return errorResponse(resolved.message, 400);
       }
-      await saveHoldingsPlace(copies.ids, {
-        ...holdingPlaceWrite(resolved.placeName, gameId),
-        ...(equipSlots.length > 0 ? { equipSlots: [], isEquipped: false } : {}),
-      });
+      await saveHoldingsPlace(
+        copies.copies.map((copy) => copy.id),
+        {
+          ...holdingPlaceWrite(resolved.placeName, gameId),
+          ...(equipSlots.length > 0
+            ? { equipSlots: [], isEquipped: false }
+            : {}),
+        }
+      );
     } else if (action === "setCurrentUses") {
       const { currentUses } = parsed.data;
       if (!isItemInventoryOperational(entry.status) && currentUses > 0) {
@@ -461,7 +445,7 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
       return errorResponse("This is not one of your characters.", 403);
     }
 
-    const parsed = discardBodySchema.safeParse(
+    const parsed = itemHoldingCountBodySchema.safeParse(
       await request.json().catch(() => null)
     );
     if (!parsed.success) {
@@ -476,15 +460,15 @@ export const DELETE = auth(async (request: AuthNextRequest, { params }) => {
     if (!inventory.some((row) => row.id === itemCharacterId)) {
       return errorResponse("Item not found in character inventory", 404);
     }
-    const copies = copyIdsForCount(
-      inventory,
-      itemCharacterId,
-      parsed.data.count
-    );
+    const copies = tryCopiesForCount({
+      openedId: itemCharacterId,
+      holdings: inventory,
+      count: parsed.data.count,
+    });
     if (!copies.ok) return errorResponse(copies.message, 409);
 
     try {
-      await deleteItemCharacters(copies.ids);
+      await deleteItemCharacters(copies.copies.map((copy) => copy.id));
     } catch (error) {
       logger.error({
         method: "DELETE",

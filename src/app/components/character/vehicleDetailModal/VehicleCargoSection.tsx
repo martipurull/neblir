@@ -3,7 +3,7 @@
 import { ItemDetailCopyCountField } from "@/app/components/character/itemDetailModal/ItemDetailCopyCountField";
 import { Button } from "@/app/components/shared/Button";
 import { SelectDropdown } from "@/app/components/shared/SelectDropdown";
-import { formatWeightKgForDisplay } from "@/app/lib/carryWeightUtils";
+import { formatWeightKgCell } from "@/app/lib/carryWeightUtils";
 import {
   getInventoryEntryDisplayName,
   isItemCarried,
@@ -46,10 +46,6 @@ type CargoStackRow = Extract<
   { kind: "stack" }
 >;
 
-function cargoWeightLabel(weightKg: number): string {
-  return weightKg > 0 ? `${formatWeightKgForDisplay(weightKg)} kg` : "—";
-}
-
 function CargoCopyRow({
   holding,
   stackCopy,
@@ -70,7 +66,7 @@ function CargoCopyRow({
           {getInventoryEntryDisplayName(holding)}
         </div>
         <div className="text-xs text-white/60">
-          Qty 1 · {cargoWeightLabel(holding.item?.weight ?? 0)}
+          Qty 1 · {formatWeightKgCell(holding.item?.weight ?? 0)}
         </div>
       </div>
       <Button
@@ -133,7 +129,7 @@ function CargoStack({
             >
               <span className="font-medium text-white">{name}</span>
               <span className="block text-xs text-white/60">
-                Qty {row.holdingCount} · {cargoWeightLabel(row.totalWeightKg)}
+                Qty {row.holdingCount} · {formatWeightKgCell(row.totalWeightKg)}
               </span>
             </Button>
           </div>

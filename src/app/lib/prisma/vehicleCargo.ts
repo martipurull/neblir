@@ -8,8 +8,7 @@ import {
 } from "@/app/lib/constants/inventory";
 import { getInventoryEntryCarriedWeight } from "@/app/lib/carryWeightUtils";
 import {
-  copiesForCount,
-  ItemHoldingCountError,
+  tryCopiesForCount,
   type ItemHoldingStackMember,
 } from "@/app/lib/itemHolding";
 import type { VehicleCargoItem } from "@/app/lib/types/vehicle";
@@ -123,14 +122,9 @@ function cargoCopiesForCount<T extends ItemHoldingStackMember>(
   openedId: string,
   count: number
 ): T[] {
-  try {
-    return copiesForCount({ openedId, holdings, count });
-  } catch (error) {
-    if (error instanceof ItemHoldingCountError) {
-      throw new VehicleCargoConflictError(error.message);
-    }
-    throw error;
-  }
+  const result = tryCopiesForCount({ openedId, holdings, count });
+  if (!result.ok) throw new VehicleCargoConflictError(result.message);
+  return result.copies;
 }
 
 async function requireOwnedVehicle(
